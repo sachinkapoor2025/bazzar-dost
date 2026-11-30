@@ -1,5 +1,6 @@
 export const SHIPPING_FLAT_RUPEES = 49;
 export const FREE_SHIPPING_ABOVE = 999;
+export const CATALOGUE_PRICE_ADD_RUPEES = 99;
 export const MAX_LINE_QTY = 10;
 export const NEW_ARRIVAL_DAYS = 90;
 export const PAGE_SIZE = 12;
