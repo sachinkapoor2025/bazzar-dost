@@ -13,7 +13,7 @@ import {
 import type { Category, HydratedProduct } from "../../apps/api/src/lib/types";
 import { categories as starterCategories } from "../../apps/api/src/starter-catalog";
 import shopifyCatalogueJson from "@/data/shopify-catalogue.json";
-import { MAX_LINE_QTY, PAGE_SIZE, sellingPrice } from "@/lib/commerce";
+import { CATALOGUE_PRICE_ADD_RUPEES, MAX_LINE_QTY, PAGE_SIZE, sellingPrice } from "@/lib/commerce";
 import { productSchema } from "@/lib/validators";
 import { displayImages, duplicateListingIds, isLoadableProductImage } from "@/lib/product-images";
 import { rankBestSellers, rankMostSearched, rankTrending, type EngagementScore } from "@/lib/trending";
@@ -124,7 +124,7 @@ function buildCatalogue(): { categories: Category[]; products: HydratedProduct[]
       sku: product.sku,
       description: product.description,
       shortDescription: product.shortDescription,
-      price: product.price,
+      price: product.price + CATALOGUE_PRICE_ADD_RUPEES,
       compareAtPrice: product.compareAtPrice,
       stock: product.variants.length ? 0 : product.stock,
       categoryId: category.id,
@@ -142,7 +142,7 @@ function buildCatalogue(): { categories: Category[]; products: HydratedProduct[]
         id: `var_${variant.sku}`,
         name: variant.name,
         sku: variant.sku,
-        price: variant.price,
+        price: variant.price == null ? null : variant.price + CATALOGUE_PRICE_ADD_RUPEES,
         stock: variant.stock,
         image: "",
       })),
