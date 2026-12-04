@@ -97,17 +97,19 @@ export function Header({ categories }: { categories: CategoryLink[] }) {
           <button type="button" className="min-h-11 rounded-full px-2 text-sm font-semibold md:hidden" aria-expanded={searchOpen} onClick={() => setSearchOpen((value) => !value)}>
             Search
           </button>
-          <Link href="/account" className="hidden min-h-11 items-center rounded-full px-3 text-sm font-semibold hover:bg-cream-200 sm:inline-flex">My Account</Link>
-          <Link href="/compare" className="relative hidden min-h-11 items-center rounded-full px-3 text-sm font-semibold hover:bg-cream-200 sm:inline-flex">
-            Compare
-            <Count value={compare.ids.length} />
+          <Link href="/account" aria-label="Account" className="relative inline-flex h-11 w-11 items-center justify-center rounded-full hover:bg-cream-200">
+            <IconUser />
           </Link>
-          <Link href="/wishlist" className="relative hidden min-h-11 items-center rounded-full px-3 text-sm font-semibold hover:bg-cream-200 sm:inline-flex">
-            Wishlist
+          <Link href="/wishlist" aria-label={wishlist.ids.length ? `Wishlist, ${wishlist.ids.length} saved` : "Wishlist"} className="relative inline-flex h-11 w-11 items-center justify-center rounded-full hover:bg-cream-200">
+            <IconHeart />
             <Count value={wishlist.ids.length} />
           </Link>
-          <button type="button" className="relative inline-flex min-h-11 items-center rounded-full px-2 text-sm font-semibold hover:bg-cream-200 sm:px-3" onClick={() => cart.setDrawerOpen(true)}>
-            Cart
+          <Link href="/compare" aria-label={compare.ids.length ? `Compare, ${compare.ids.length} products` : "Compare"} className="relative hidden h-11 w-11 items-center justify-center rounded-full hover:bg-cream-200 sm:inline-flex">
+            <IconCompare />
+            <Count value={compare.ids.length} />
+          </Link>
+          <button type="button" aria-label={cart.count ? `Cart, ${cart.count} items` : "Cart"} className="relative inline-flex h-11 w-11 items-center justify-center rounded-full hover:bg-cream-200" onClick={() => cart.setDrawerOpen(true)}>
+            <IconCart />
             <Count value={cart.count} />
           </button>
           <button
@@ -207,16 +209,6 @@ export function Header({ categories }: { categories: CategoryLink[] }) {
                       </Link>
                     </li>
                   ))}
-                  <li className="sm:hidden">
-                    <Link href="/compare" className="block rounded-xl px-3 py-3 text-sm font-semibold text-forest-900 hover:bg-cream-200" onClick={closeMenu}>
-                      Compare{compare.ids.length ? ` (${compare.ids.length})` : ""}
-                    </Link>
-                  </li>
-                  <li className="sm:hidden">
-                    <Link href="/account" className="block rounded-xl px-3 py-3 text-sm font-semibold text-forest-900 hover:bg-cream-200" onClick={closeMenu}>
-                      My Account
-                    </Link>
-                  </li>
                   <li className="md:hidden">
                     <button
                       type="button"
@@ -244,7 +236,23 @@ export function Header({ categories }: { categories: CategoryLink[] }) {
 
 function Count({ value }: { value: number }) {
   if (!value) return null;
-  return <span className="ml-1 rounded-full bg-gold-400 px-1.5 text-xs text-forest-900">{value}</span>;
+  return <span className="absolute right-1 top-1 rounded-full bg-gold-400 px-1.5 text-[0.65rem] leading-4 text-forest-900">{value}</span>;
+}
+
+function IconUser() {
+  return <svg viewBox="0 0 24 24" className="h-5 w-5" aria-hidden="true"><circle cx="12" cy="8" r="3.2" fill="none" stroke="#1B4332" strokeWidth="1.8" /><path d="M5 19.2c1.4-3 3.8-4.4 7-4.4s5.6 1.4 7 4.4" fill="none" stroke="#1B4332" strokeWidth="1.8" strokeLinecap="round" /></svg>;
+}
+
+function IconHeart() {
+  return <svg viewBox="0 0 24 24" className="h-5 w-5" aria-hidden="true"><path d="M12 19s-6.2-3.8-6.2-8A3.5 3.5 0 0 1 12 8.2 3.5 3.5 0 0 1 18.2 11c0 4.2-6.2 8-6.2 8z" fill="none" stroke="#1B4332" strokeWidth="1.8" /></svg>;
+}
+
+function IconCart() {
+  return <svg viewBox="0 0 24 24" className="h-5 w-5" aria-hidden="true"><path d="M6 7h15l-1.6 8.2H8L6 7z" fill="none" stroke="#1B4332" strokeWidth="1.8" /><path d="M6 7 5 4H2" fill="none" stroke="#1B4332" strokeWidth="1.8" strokeLinecap="round" /><circle cx="9" cy="19" r="1.3" fill="#1B4332" /><circle cx="17" cy="19" r="1.3" fill="#1B4332" /></svg>;
+}
+
+function IconCompare() {
+  return <svg viewBox="0 0 24 24" className="h-5 w-5" aria-hidden="true"><path d="M7 4v16M17 4v16M4 9h6M14 15h6" fill="none" stroke="#1B4332" strokeWidth="1.8" strokeLinecap="round" /></svg>;
 }
 
 export function MobileDock() {

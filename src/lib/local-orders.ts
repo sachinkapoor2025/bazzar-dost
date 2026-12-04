@@ -31,6 +31,8 @@ export type StoredOrder = {
   shipping: number;
   total: number;
   couponCode: string;
+  razorpayOrderId?: string;
+  razorpayPaymentId?: string;
   addressLine1: string;
   addressLine2: string;
   city: string;

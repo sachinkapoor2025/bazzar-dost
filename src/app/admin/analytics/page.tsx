@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { AdminRangeForm } from "@/components/admin-range-form";
+import { AdminDataTable, AdminTabs } from "@/components/admin-tabs";
 import { loadAdminOverview } from "@/lib/admin-stats";
-import { loadOrderRoutes, loadVisitReport } from "@/lib/admin-insights";
+import { loadOrderRouteRows, loadVisitReport } from "@/lib/admin-insights";
 import { formatDate, formatINR } from "@/lib/format";
 import { orderStatusLabel } from "@/lib/order-progress";
 
@@ -13,22 +14,23 @@ const tabs = [
   { id: "sessions", label: "Visitors" },
 ];
 
-function tabClass(active: boolean) {
-  return active ? "rounded-full bg-forest-800 px-3 py-1.5 text-sm font-semibold text-cream-50" : "rounded-full border border-cream-300 bg-white px-3 py-1.5 text-sm font-semibold text-forest-900";
-}
-
 export default async function AnalyticsPage({ searchParams }: { searchParams: Promise<{ tab?: string; range?: string; from?: string; to?: string; q?: string }> }) {
   const params = await searchParams;
   const tab = tabs.some((item) => item.id === params.tab) ? params.tab! : "overview";
+  const sectionTabs = [
+    ...tabs.map((item) => ({ ...item, href: `/admin/analytics?tab=${item.id}` })),
+    { id: "product-sales", label: "Product sales", href: "/admin/product-sales" },
+    { id: "seo", label: "SEO keywords", href: "/admin/seo" },
+  ];
   return (
     <div>
-      <h1 className="font-display text-4xl">Analytics</h1>
-      <p className="mt-2 max-w-3xl text-sm leading-6 text-muted">Figures come from stored orders, product views, and page visits recorded on this shop. A visit is saved when someone opens a public page in the browser.</p>
-      <nav className="mt-4 flex flex-wrap gap-2" aria-label="Analytics sections">
-        {tabs.map((item) => <Link key={item.id} href={`/admin/analytics?tab=${item.id}`} className={tabClass(tab === item.id)}>{item.label}</Link>)}
-        <Link href="/admin/product-sales" className={tabClass(false)}>Product sales</Link>
-        <Link href="/admin/seo" className={tabClass(false)}>SEO keywords</Link>
-      </nav>
+      <div className="mb-4 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <h1 className="text-2xl font-bold text-forest-900">Analytics</h1>
+          <p className="mt-1 max-w-3xl text-sm text-slate-600">Figures come from stored orders, product views, and page visits recorded on this shop.</p>
+        </div>
+        <AdminTabs tabs={sectionTabs} current={tab} />
+      </div>
       <div className="mt-6">
         {tab === "overview" ? <Overview params={params} /> : null}
         {tab === "order-routes" ? <Routes /> : null}
@@ -72,20 +74,25 @@ async function Overview({ params }: { params: { range?: string; from?: string; t
 }
 
 async function Routes() {
-  const rows = await loadOrderRoutes();
+  const rows = await loadOrderRouteRows();
   return (
-    <div className="max-w-full overflow-x-auto">
-      <table className="w-full min-w-[32rem] text-left text-sm">
-        <thead><tr className="border-b border-cream-300"><th className="py-2">State</th><th>City</th><th>Orders</th><th>Revenue</th></tr></thead>
-        <tbody>
-          {rows.length === 0 ? <tr><td className="py-3 text-muted" colSpan={4}>No orders yet.</td></tr> : rows.map((row) => (
-            <tr key={`${row.state}-${row.city}`} className="border-b border-cream-200">
-              <td className="py-2">{row.state}</td><td>{row.city}</td><td>{row.orders}</td><td>{formatINR(row.revenue)}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
+    <AdminDataTable
+      caption="Order routes"
+      headers={["Order", "Date", "Customer", "First touch", "Last touch", "Campaign", "Landing", "Device", "Confidence", "Total", "Detail"]}
+      rows={rows.map((row) => [
+        row.orderNumber,
+        formatDate(row.createdAt),
+        `${row.name || "—"} · ${row.email}`,
+        "—",
+        "—",
+        "—",
+        [row.city, row.state].filter(Boolean).join(", ") || "—",
+        "—",
+        "—",
+        formatINR(row.total),
+        <Link key={row.id} className="font-semibold underline" href={`/admin/orders/${row.id}`}>Open</Link>,
+      ])}
+    />
   );
 }
 
@@ -147,15 +154,20 @@ async function VisitorAnalytics({ params }: { params: { range?: string; from?: s
         <CountList title="Countries" empty="No visits in this range." rows={report.byCountry.map((row) => ({ key: row.country, label: row.country, count: row.count }))} />
       </div>
       <section className="mt-6">
-        <h2 className="font-display text-2xl">Journeys</h2>
-        <ul className="mt-3 divide-y divide-cream-200 rounded-2xl border border-cream-300 bg-white text-sm">
-          {report.sessions.length === 0 ? <li className="px-3 py-2 text-muted">No journeys in this range.</li> : report.sessions.slice(0, 20).map((session) => (
-            <li key={session.sessionId} className="px-3 py-2">
-              <p className="break-all">{session.journey.join(" → ")}</p>
-              <p className="text-xs text-muted">{session.device} · {session.country} · {session.referrer} · {session.views} views · {formatDate(session.lastAt)}</p>
-            </li>
-          ))}
-        </ul>
+        <h2 className="mb-3 text-lg font-semibold text-forest-900">Visitors</h2>
+        <AdminDataTable
+          caption="Visitor analytics"
+          headers={["Visitor", "Location", "Device", "Referrer", "Events", "Duration", "Last seen"]}
+          rows={report.sessions.slice(0, 100).map((session) => [
+            session.lastPath,
+            session.country || "—",
+            session.device,
+            session.referrer || "Direct",
+            String(session.views),
+            "—",
+            formatDate(session.lastAt),
+          ])}
+        />
       </section>
     </div>
   );
@@ -166,15 +178,25 @@ async function LiveVisitors({ params }: { params: { range?: string; from?: strin
   return (
     <div>
       <AdminRangeForm range={report.range} from={params.from} to={params.to} action="/admin/analytics" extra={{ tab: "live" }} />
-      <p className="mt-3 text-sm text-muted">{report.live.length} session{report.live.length === 1 ? "" : "s"} seen in the last 15 minutes.</p>
-      <ul className="mt-3 divide-y divide-cream-200 rounded-2xl border border-cream-300 bg-white text-sm">
-        {report.live.length === 0 ? <li className="px-3 py-2 text-muted">Nobody is active in that window.</li> : report.live.map((session) => (
-          <li key={session.sessionId} className="px-3 py-2">
-            <span className="font-semibold">{session.lastPath}</span>
-            <span className="block text-xs text-muted">{session.device} · {session.country} · {session.referrer} · {session.views} views · {formatDate(session.lastAt)}</span>
-          </li>
-        ))}
-      </ul>
+      <p className="mt-3 text-sm text-slate-600">{report.live.length} session{report.live.length === 1 ? "" : "s"} seen in the last 15 minutes.</p>
+      <div className="mt-3">
+        <AdminDataTable
+          caption="Live visitors"
+          headers={["Visitor", "Device", "Browser / OS", "Location", "Referrer", "Duration", "Last activity", "Events", "Activity", "Converted"]}
+          rows={report.live.map((session) => [
+            session.lastPath,
+            session.device,
+            "—",
+            session.country || "—",
+            session.referrer || "Direct",
+            "—",
+            formatDate(session.lastAt),
+            String(session.views),
+            session.journey.join(" → "),
+            "—",
+          ])}
+        />
+      </div>
     </div>
   );
 }
@@ -195,23 +217,22 @@ async function Sessions({ params }: { params: { range?: string; from?: string; t
         <input name="q" defaultValue={query} placeholder="Search path, source, or country" className="min-h-11 w-full max-w-sm rounded-full border border-cream-300 bg-white px-4 text-sm" />
         <button className="min-h-11 rounded-full bg-forest-800 px-4 text-sm font-semibold text-cream-50">Search</button>
       </form>
-      <div className="max-w-full overflow-x-auto">
-        <table className="w-full min-w-[42rem] text-left text-sm">
-          <thead><tr className="border-b border-cream-300"><th className="py-2">Last page</th><th>Source</th><th>Country</th><th>Device</th><th>Views</th><th>Last seen</th></tr></thead>
-          <tbody>
-            {rows.slice(0, 100).length === 0 ? <tr><td className="py-3 text-muted" colSpan={6}>No visitors stored for this range.</td></tr> : rows.slice(0, 100).map((session) => (
-              <tr key={session.sessionId} className="border-b border-cream-200">
-                <td className="py-2">{session.lastPath.startsWith("/") && !session.lastPath.startsWith("/admin") ? <Link className="font-semibold underline" href={session.lastPath}>{session.lastPath}</Link> : session.lastPath}</td>
-                <td>{session.referrer}</td>
-                <td>{session.country}</td>
-                <td className="capitalize">{session.device}</td>
-                <td>{session.views}</td>
-                <td>{formatDate(session.lastAt)}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+      <AdminDataTable
+        caption="Visitors"
+        headers={["Visitor", "Device", "Browser / OS", "Location", "Referrer", "Duration", "Last activity", "Events", "Activity", "Converted"]}
+        rows={rows.slice(0, 100).map((session) => [
+          session.lastPath,
+          session.device,
+          "—",
+          session.country || "—",
+          session.referrer || "Direct",
+          "—",
+          formatDate(session.lastAt),
+          String(session.views),
+          session.journey.join(" → "),
+          "—",
+        ])}
+      />
     </div>
   );
 }

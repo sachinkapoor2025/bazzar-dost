@@ -1,5 +1,4 @@
 import Link from "next/link";
-import { NewsletterForm } from "@/components/newsletter-form";
 import { Container } from "@/components/ui";
 import { site } from "@/lib/site";
 import type { CategoryLink } from "@/lib/types";
@@ -67,8 +66,6 @@ export function Footer({ categories }: { categories: CategoryLink[] }) {
         <h2 className="mt-2 max-w-3xl text-lg font-semibold leading-snug tracking-tight">
           Everything you need, all in one place.
         </h2>
-
-        <NewsletterForm layout="bar" />
 
         <nav aria-label="Footer" className="mt-4 grid grid-cols-2 gap-x-4 gap-y-3 sm:gap-x-8 lg:grid-cols-4">
           <Column title="Shop">
