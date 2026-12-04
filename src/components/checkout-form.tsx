@@ -153,6 +153,16 @@ export function CheckoutForm({
     setCouponMessage("Coupon applied. The final amount is confirmed when the order is created.");
   }
 
+  function finishPaid(orderNumber: string, accessToken: string) {
+    if (mode === "now") {
+      sessionStorage.removeItem("bazaardost.buynow");
+      for (const line of payable) cart.remove(line.key);
+    } else {
+      cart.clear();
+    }
+    window.location.href = `/orders/${orderNumber}?token=${accessToken}`;
+  }
+
   async function onSubmit(event: React.FormEvent) {
     event.preventDefault();
     if (pending || payable.length === 0) return;
@@ -168,19 +178,77 @@ export function CheckoutForm({
         items: payable.map((line) => ({ productId: line.productId, variantId: line.variantId, qty: line.qty })),
       }),
     });
-    const data = (await response.json()) as { error?: string; orderNumber?: string; accessToken?: string };
+    const data = (await response.json()) as {
+      error?: string;
+      orderNumber?: string;
+      accessToken?: string;
+      paid?: boolean;
+      keyId?: string;
+      razorpayOrderId?: string;
+      amount?: number;
+      currency?: string;
+    };
     if (!response.ok || !data.orderNumber || !data.accessToken) {
       setError(data.error || "The order was not created.");
       setPending(false);
       return;
     }
-    if (mode === "now") {
-      sessionStorage.removeItem("bazaardost.buynow");
-      for (const line of payable) cart.remove(line.key);
-    } else {
-      cart.clear();
+    if (data.paid) {
+      finishPaid(data.orderNumber, data.accessToken);
+      return;
     }
-    window.location.href = `/orders/${data.orderNumber}?token=${data.accessToken}`;
+    if (!data.keyId || !data.razorpayOrderId || !data.amount || !data.currency) {
+      setError("Razorpay did not return a payment session. You can try again.");
+      setPending(false);
+      return;
+    }
+    const loaded = await loadRazorpay();
+    if (!loaded || !window.Razorpay) {
+      setError("Razorpay could not be opened. Check your connection and try again.");
+      setPending(false);
+      return;
+    }
+    const checkout = new window.Razorpay({
+      key: data.keyId,
+      amount: data.amount,
+      currency: data.currency,
+      name: "BazaarDost",
+      description: `Order ${data.orderNumber}`,
+      order_id: data.razorpayOrderId,
+      prefill: { name: form.name, email: form.email, contact: form.phone },
+      theme: { color: "#1B4332" },
+      modal: {
+        ondismiss: () => {
+          setError("Payment was cancelled. You can try Razorpay again. This checkout will reuse the same order.");
+          setPending(false);
+        },
+      },
+      handler: async (payment: RazorpayPayment) => {
+        const verified = await fetch("/api/orders/verify", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            orderNumber: data.orderNumber,
+            accessToken: data.accessToken,
+            razorpayOrderId: payment.razorpay_order_id,
+            razorpayPaymentId: payment.razorpay_payment_id,
+            razorpaySignature: payment.razorpay_signature,
+          }),
+        });
+        const result = (await verified.json()) as { error?: string };
+        if (!verified.ok) {
+          setError(result.error || "The payment could not be verified. You can try again.");
+          setPending(false);
+          return;
+        }
+        finishPaid(data.orderNumber || "", data.accessToken || "");
+      },
+    });
+    checkout.on("payment.failed", () => {
+      setError("Payment failed. You can try Razorpay again. The order stays unpaid until a payment is verified.");
+      setPending(false);
+    });
+    checkout.open();
   }
 
   if (!priced && lines.length === 0) return <p>Checking prices…</p>;
@@ -215,8 +283,8 @@ export function CheckoutForm({
         <fieldset className="rounded-2xl border border-cream-300 p-3">
           <legend className="px-1 text-sm font-semibold">Payment</legend>
           <label className="flex gap-2 text-sm leading-6">
-            <input type="radio" name="payment" value="cod" checked readOnly />
-            Cash on delivery. The order is created as unpaid. Payment is collected on delivery and is not marked paid automatically.
+            <input type="radio" name="payment" value="razorpay" checked readOnly />
+            Razorpay. Cards, UPI, and netbanking open in the Razorpay window. The order is marked paid only after the server verifies the payment.
           </label>
         </fieldset>
       </div>
@@ -244,12 +312,45 @@ export function CheckoutForm({
           <div className="flex justify-between"><dt>Shipping</dt><dd>{formatINR(shipping)}</dd></div>
           <div className="flex justify-between font-semibold"><dt>Total</dt><dd>{formatINR(total)}</dd></div>
         </dl>
-        <p className="mt-2 text-xs leading-5 text-muted">No card details are requested. Submitting once creates the order and reserves the stock that is available.</p>
+        <p className="mt-2 text-xs leading-5 text-muted">The total is calculated on the server. Card details stay in Razorpay. If you close the window, you can pay again without creating a second order.</p>
         {error ? <p role="alert" className="mt-2 text-sm text-[#7F1D1D]">{error}</p> : null}
-        <button className={`${buttonClass("primary")} mt-4 w-full`} disabled={pending || payable.length === 0}>{pending ? "Placing order…" : "Place order"}</button>
+        <button className={`${buttonClass("primary")} mt-4 w-full`} disabled={pending || payable.length === 0}>{pending ? "Waiting for payment…" : "Pay with Razorpay"}</button>
       </aside>
     </form>
   );
+}
+
+type RazorpayPayment = { razorpay_order_id: string; razorpay_payment_id: string; razorpay_signature: string };
+type RazorpayCheckout = { open: () => void; on: (event: string, handler: () => void) => void };
+type RazorpayOptions = {
+  key: string;
+  amount: number;
+  currency: string;
+  name: string;
+  description: string;
+  order_id: string;
+  prefill: { name: string; email: string; contact: string };
+  theme: { color: string };
+  modal: { ondismiss: () => void };
+  handler: (payment: RazorpayPayment) => void;
+};
+
+declare global {
+  interface Window {
+    Razorpay?: new (options: RazorpayOptions) => RazorpayCheckout;
+  }
+}
+
+function loadRazorpay(): Promise<boolean> {
+  if (window.Razorpay) return Promise.resolve(true);
+  return new Promise((resolve) => {
+    const script = document.createElement("script");
+    script.src = "https://checkout.razorpay.com/v1/checkout.js";
+    script.async = true;
+    script.onload = () => resolve(true);
+    script.onerror = () => resolve(false);
+    document.body.appendChild(script);
+  });
 }
 
 function readBuyNow(): CartLine[] {

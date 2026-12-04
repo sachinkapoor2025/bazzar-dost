@@ -55,14 +55,14 @@ function shippingAnswer(): ChatAnswer {
 
 function paymentAnswer(): ChatAnswer {
   return {
-    reply: "BazaarDost checkout accepts cash on delivery. The order is saved as unpaid until the store marks it paid after collection. Card numbers are not collected, and the website does not take card, UPI, or other online payments.",
+    reply: "BazaarDost checkout uses Razorpay. The order stays unpaid until the shop verifies the payment. Card and UPI details are entered in Razorpay and are not stored on this website.",
     links: [{ href: "/faq", label: "Payment FAQ" }, { href: "/checkout", label: "Checkout" }],
   };
 }
 
 function returnsAnswer(): ChatAnswer {
   return {
-    reply: "You can ask to cancel a BazaarDost order while its status is Placed or Confirmed. Use the contact form and include the order number. Orders marked Processing, Shipped, Out for Delivery, or Delivered are not cancelled automatically. Cash on delivery orders have no online payment to refund. If the store has marked a payment as paid and later agrees a refund, the payment status can be set to refunded. The money movement itself happens outside this website. There is no automatic return window and no prepaid return label.",
+    reply: "You can ask to cancel a BazaarDost order while its status is Placed or Confirmed. Use the contact form and include the order number. Orders marked Processing, Shipped, Out for Delivery, or Delivered are not cancelled automatically. A verified Razorpay payment can be marked refunded after the store agrees. The refund is completed in Razorpay. There is no automatic return window and no prepaid return label.",
     links: [{ href: "/returns", label: "Returns policy" }, { href: "/contact", label: "Contact the store" }],
   };
 }

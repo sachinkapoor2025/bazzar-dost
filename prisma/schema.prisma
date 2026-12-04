@@ -161,8 +161,10 @@ model Order {
   discount       Int         @default(0)
   shipping       Int
   total          Int
-  couponCode     String      @default("")
-  addressLine1   String
+  couponCode       String      @default("")
+  razorpayOrderId  String      @default("")
+  razorpayPaymentId String     @default("")
+  addressLine1     String
   addressLine2   String      @default("")
   city           String
   state          String

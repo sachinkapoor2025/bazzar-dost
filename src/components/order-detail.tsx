@@ -65,8 +65,8 @@ export function OrderDetail({ order, confirmation = false }: { order: OrderView;
     <article>
       {confirmation ? <TrackEvent name="purchase" params={{ transaction_id: order.orderNumber, currency: "INR", value: order.total }} /> : null}
       <h1 className="font-display text-4xl">{confirmation ? "Order placed" : "Order"} {order.orderNumber}</h1>
-      {confirmation ? <p className="mt-2 text-sm leading-6">The order is recorded and stock has been reserved. Payment status is {order.paymentStatus}. Cash on delivery is collected later and is not marked paid by this page.</p> : null}
-      <p className="mt-2 text-sm text-muted">Placed {formatDate(order.createdAt)} · <span className="capitalize">{order.paymentMethod === "cod" ? "Cash on delivery" : order.paymentMethod}</span> · <span className="capitalize">{order.paymentStatus}</span></p>
+      {confirmation ? <p className="mt-2 text-sm leading-6">{order.paymentStatus === "paid" ? "Razorpay payment is verified. Stock for this order has been reserved." : "This order is not paid yet. Pay with Razorpay from checkout. Closing the payment window does not mark it paid."}</p> : null}
+      <p className="mt-2 text-sm text-muted">Placed {formatDate(order.createdAt)} · <span className="capitalize">{order.paymentMethod === "razorpay" ? "Razorpay" : order.paymentMethod === "cod" ? "Cash on delivery" : order.paymentMethod}</span> · <span className="capitalize">{order.paymentStatus}</span></p>
       <OrderProgress status={order.status} />
       {order.trackingNote ? <p className="mt-4 text-sm"><strong>Tracking note: </strong>{order.trackingNote}</p> : <p className="mt-4 text-sm text-muted">No courier note has been added yet.</p>}
       <ul className="mt-4 divide-y divide-cream-200 rounded-2xl border border-cream-300 bg-white">
