@@ -1,7 +1,8 @@
-import Link from "next/link";
+import { AdminDataTable, AdminTabs } from "@/components/admin-tabs";
 import { RecordManager } from "@/components/record-manager";
 import { VendorApiPanel } from "@/components/vendor-api-panel";
 import { listRecords } from "@/lib/admin-records";
+import { formatDate, formatINR } from "@/lib/format";
 
 const tabs = [
   { id: "expense", label: "Vendor expense" },
@@ -13,17 +14,39 @@ export default async function VendorManagementPage({ searchParams }: { searchPar
   const [vendors, expenses] = await Promise.all([listRecords("vendor"), listRecords("vendor-expense")]);
   return (
     <div>
-      <h1 className="font-display text-4xl">Vendor Management</h1>
-      <nav className="mt-4 flex flex-wrap gap-2">
-        {tabs.map((item) => (
-          <Link key={item.id} href={`/admin/vendor-management?tab=${item.id}`} className={tab === item.id ? "rounded-full bg-forest-800 px-3 py-1.5 text-sm font-semibold text-cream-50" : "rounded-full border border-cream-300 bg-white px-3 py-1.5 text-sm font-semibold"}>
-            {item.label}
-          </Link>
-        ))}
-      </nav>
-      <div className="mt-6 grid gap-8">
+      <div className="mb-4 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <h1 className="text-2xl font-bold text-forest-900">Vendor Management</h1>
+        <AdminTabs tabs={tabs.map((item) => ({ ...item, href: `/admin/vendor-management?tab=${item.id}` }))} current={tab} />
+      </div>
+      <div className="grid gap-8">
         {tab === "expense" ? (
           <>
+            <AdminDataTable
+              caption="Vendor payments"
+              headers={["Date", "Amount", "Method", "Orders", "By"]}
+              rows={expenses.map((row) => [
+                field(row.payload.spentOn, formatDate(row.createdAt)),
+                formatINR(amount(row.payload.amount)),
+                field(row.payload.method),
+                field(row.payload.orders),
+                field(row.payload.vendorName, row.title || "—"),
+              ])}
+            />
+            <AdminDataTable
+              caption="Vendor order costs"
+              headers={["Order", "Product", "Status", "Sell (cart)", "Vendor cost", "Profit", "Profit %", "Tracking", "Date"]}
+              rows={expenses.map((row) => [
+                field(row.payload.orderNumber),
+                field(row.payload.product, row.title || "—"),
+                row.status,
+                field(row.payload.sell),
+                formatINR(amount(row.payload.amount)),
+                "—",
+                "—",
+                field(row.payload.tracking),
+                field(row.payload.spentOn, formatDate(row.createdAt)),
+              ])}
+            />
             <section>
               <h2 className="mb-3 font-display text-2xl">Vendors</h2>
               <RecordManager
@@ -58,6 +81,18 @@ export default async function VendorManagementPage({ searchParams }: { searchPar
       </div>
     </div>
   );
+}
+
+function field(value: unknown, fallback = "—") {
+  if (typeof value === "string" && value.trim()) return value;
+  if (typeof value === "number") return String(value);
+  return fallback;
+}
+
+function amount(value: unknown) {
+  if (typeof value === "number" && Number.isFinite(value)) return value;
+  if (typeof value === "string" && value.trim() && Number.isFinite(Number(value))) return Number(value);
+  return 0;
 }
 
 function toRow(record: { id: string; title: string; status: string; createdAt: string; payload: Record<string, unknown> }) {

@@ -23,8 +23,6 @@ const items: NavItem[] = [
       { href: "/admin/analytics?tab=live", label: "Live visitor" },
       { href: "/admin/analytics?tab=sessions", label: "Visitors" },
       { href: "/admin/seo", label: "SEO keywords" },
-      { href: "/admin/reports", label: "Reports" },
-      { href: "/admin/customers", label: "Customers" },
     ],
   },
   {
@@ -35,19 +33,15 @@ const items: NavItem[] = [
     children: [
       { href: "/admin/boost-sales?tab=welcome-leads", label: "Welcome Leads" },
       { href: "/admin/boost-sales?tab=carts", label: "Abandoned Carts" },
-      { href: "/admin/coupons", label: "Coupons" },
+      { href: "/admin/boost-sales?tab=coupons", label: "Coupons", match: ["/admin/coupons"] },
       { href: "/admin/boost-sales?tab=leads", label: "Leads", match: ["/admin/inquiries"] },
       { href: "/admin/boost-sales?tab=unsubscribe", label: "Unsubscribe Email", match: ["/admin/email/suppression"] },
-      { href: "/admin/promotions", label: "Website content" },
-      { href: "/admin/banners", label: "Banners" },
     ],
   },
   { type: "link", href: "/admin/products", label: "Products" },
   { type: "link", href: "/admin/reviews", label: "Reviews" },
   { type: "link", href: "/admin/categories", label: "Categories" },
   { type: "link", href: "/admin/shipping", label: "Shipping" },
-  { type: "link", href: "/admin/inventory", label: "Inventory" },
-  { type: "link", href: "/admin/payments", label: "Payments" },
   {
     type: "group",
     id: "vendor",
@@ -71,7 +65,7 @@ const items: NavItem[] = [
       { href: "/admin/gst-invoices", label: "GST sales invoices" },
     ],
   },
-  { type: "link", href: "/admin/users", label: "Users" },
+  { type: "link", href: "/admin/load-test", label: "Load Test" },
 ];
 
 const COLLAPSED_KEY = "bazaardost-admin-sidebar";

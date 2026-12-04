@@ -1,8 +1,9 @@
 import Link from "next/link";
+import { AdminDataTable, AdminTabs } from "@/components/admin-tabs";
 import { RecordManager } from "@/components/record-manager";
 import { listRecords } from "@/lib/admin-records";
 import { loadReconciliation } from "@/lib/admin-insights";
-import { formatINR } from "@/lib/format";
+import { formatDate, formatINR } from "@/lib/format";
 
 const tabs = [
   { id: "expense", label: "Expense" },
@@ -21,18 +22,33 @@ export default async function ExpenseSettlementPage({ searchParams }: { searchPa
   const settled = settlements.filter((row) => row.status === "settled").reduce((sum, row) => sum + Number(row.payload.amount || 0), 0);
   return (
     <div>
-      <h1 className="font-display text-4xl">Expense & Settlement</h1>
-      <nav className="mt-4 flex flex-wrap gap-2">
-        {tabs.map((item) => (
-          <Link key={item.id} href={`/admin/expense-settlement?tab=${item.id}`} className={tab === item.id ? "rounded-full bg-forest-800 px-3 py-1.5 text-sm font-semibold text-cream-50" : "rounded-full border border-cream-300 bg-white px-3 py-1.5 text-sm font-semibold"}>
-            {item.label}
-          </Link>
-        ))}
-        <Link href="/admin/gst-invoices" className="rounded-full border border-cream-300 bg-white px-3 py-1.5 text-sm font-semibold">GST sales invoices</Link>
-      </nav>
-      <div className="mt-6">
+      <div className="mb-4 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <h1 className="text-2xl font-bold text-forest-900">Expense & Settlement</h1>
+        <AdminTabs
+          current={tab}
+          tabs={[
+            ...tabs.map((item) => ({ ...item, href: `/admin/expense-settlement?tab=${item.id}` })),
+            { id: "gst", label: "GST sales invoices", href: "/admin/gst-invoices" },
+          ]}
+        />
+      </div>
+      <div>
         {tab === "expense" ? (
-          <RecordManager
+          <div className="grid gap-6">
+            <AdminDataTable
+              caption="Expenses"
+              headers={["Date", "Type", "Amount", "Done by", "Bills", "Logged by", "Actions"]}
+              rows={expenses.map((row) => [
+                field(row.payload.spentOn, formatDate(row.createdAt)),
+                field(row.payload.category, row.title || "—"),
+                formatINR(amount(row.payload.amount)),
+                field(row.payload.doneBy),
+                field(row.payload.bills),
+                field(row.payload.loggedBy),
+                row.status,
+              ])}
+            />
+            <RecordManager
             kind="expense"
             noun="expense"
             statuses={["recorded", "void"]}
@@ -44,9 +60,24 @@ export default async function ExpenseSettlementPage({ searchParams }: { searchPa
               { name: "note", label: "Note" },
             ]}
           />
+          </div>
         ) : null}
         {tab === "settlement" ? (
-          <RecordManager
+          <div className="grid gap-6">
+            <AdminDataTable
+              caption="Settlements"
+              headers={["Date", "Source", "Amount", "Fee", "Notes", "Recorded by", "Actions"]}
+              rows={settlements.map((row) => [
+                field(row.payload.periodStart, formatDate(row.createdAt)),
+                field(row.payload.method, row.title || "—"),
+                formatINR(amount(row.payload.amount)),
+                field(row.payload.fee),
+                field(row.payload.note),
+                field(row.payload.recordedBy),
+                row.status,
+              ])}
+            />
+            <RecordManager
             kind="settlement"
             noun="settlement"
             statuses={["open", "settled"]}
@@ -59,6 +90,7 @@ export default async function ExpenseSettlementPage({ searchParams }: { searchPa
               { name: "note", label: "Note" },
             ]}
           />
+          </div>
         ) : null}
         {tab === "reconciliation" ? (
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -76,6 +108,18 @@ export default async function ExpenseSettlementPage({ searchParams }: { searchPa
 
 function Card({ label, value, href }: { label: string; value: string; href: string }) {
   return <Link href={href} className="rounded-2xl border border-cream-300 bg-white p-4 transition hover:border-forest-800"><p className="text-sm text-muted">{label}</p><p className="mt-1 text-xl font-bold">{value}</p></Link>;
+}
+
+function field(value: unknown, fallback = "—") {
+  if (typeof value === "string" && value.trim()) return value;
+  if (typeof value === "number") return String(value);
+  return fallback;
+}
+
+function amount(value: unknown) {
+  if (typeof value === "number" && Number.isFinite(value)) return value;
+  if (typeof value === "string" && value.trim() && Number.isFinite(Number(value))) return Number(value);
+  return 0;
 }
 
 function toRow(record: { id: string; title: string; status: string; createdAt: string; payload: Record<string, unknown> }) {

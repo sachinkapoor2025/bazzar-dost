@@ -116,6 +116,21 @@ export async function loadProductSales(query = ""): Promise<SaleRow[]> {
   return rows.filter((row) => [row.name, row.sku, row.category, row.slug].some((value) => value.toLowerCase().includes(needle)));
 }
 
+export async function loadOrderRouteRows() {
+  const orders = await loadOrders();
+  return orders.map((order) => ({
+    id: order.id,
+    orderNumber: order.orderNumber,
+    createdAt: order.createdAt.toISOString(),
+    name: order.name,
+    email: order.email,
+    city: order.city,
+    state: order.state,
+    total: order.total,
+    status: order.status,
+  }));
+}
+
 export async function loadOrderRoutes() {
   const orders = (await loadOrders()).filter((order) => order.status !== "cancelled");
   const grouped = new Map<string, { state: string; city: string; orders: number; revenue: number }>();
