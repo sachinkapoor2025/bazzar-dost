@@ -1,21 +1,30 @@
 import "server-only";
+import { builtRazorpayKeyId, builtRazorpayKeySecret } from "@/generated/razorpay-keys";
 import { OrderError } from "@/lib/place-order";
 import { razorpayConfigError } from "@/lib/razorpay-config";
 import { verifyRazorpaySignature } from "@/lib/razorpay-signature";
 
 export { verifyRazorpaySignature };
 
+function clean(value: string): string {
+  let next = value.trim();
+  if ((next.startsWith('"') && next.endsWith('"')) || (next.startsWith("'") && next.endsWith("'"))) {
+    next = next.slice(1, -1).trim();
+  }
+  return next;
+}
+
 function readServerEnv(name: string): string {
   const value = process.env[name];
-  return typeof value === "string" ? value.trim() : "";
+  return typeof value === "string" ? clean(value) : "";
 }
 
 export function razorpayKeyId(): string {
-  return readServerEnv("RAZORPAY_KEY_ID") || readServerEnv("RAZOR_KEY_ID");
+  return readServerEnv("RAZORPAY_KEY_ID") || readServerEnv("RAZOR_KEY_ID") || clean(builtRazorpayKeyId);
 }
 
 function razorpayKeySecret(): string {
-  return readServerEnv("RAZORPAY_KEY_SECRET") || readServerEnv("RAZOR_KEY_SECRET");
+  return readServerEnv("RAZORPAY_KEY_SECRET") || readServerEnv("RAZOR_KEY_SECRET") || clean(builtRazorpayKeySecret);
 }
 
 export function razorpayConfigurationError(): string | null {

@@ -19,6 +19,7 @@ test("accepts a test key pair and rejects a missing, short, live, or account id"
   assert.equal(razorpayConfigError("rzp_test_example", "test-secret"), null);
   assert.match(razorpayConfigError("", "") || "", /not configured yet/);
   assert.match(razorpayConfigError("acc_S2cL7D6r6YFQHc", "test-secret") || "", /account id/);
+  assert.match(razorpayConfigError("S2cL7D6r6YFQHc", "test-secret") || "", /not a test Key ID/);
   assert.match(razorpayConfigError("rzp_live_example", "test-secret") || "", /live mode is not enabled/);
   assert.match(razorpayConfigError("rzp_test_example", "short") || "", /not configured yet/);
 });

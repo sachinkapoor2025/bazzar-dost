@@ -11,11 +11,12 @@ frontend:
         - nvm use 22
         - node -v
         - node scripts/ensure-session-secret.cjs
+        - node scripts/ensure-razorpay-keys.cjs
         - npm ci
     build:
       commands:
-        # RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET come from the Amplify environment.
-        # Do not put either value in this file. The secret must not use a NEXT_PUBLIC_ name.
+        # Capture the Amplify environment again in this phase. Do not print or commit the secret.
+        - node scripts/ensure-razorpay-keys.cjs
         - NEXT_PUBLIC_SITE_URL=https://bazaardost.com npm run build
   artifacts:
     baseDirectory: .next
