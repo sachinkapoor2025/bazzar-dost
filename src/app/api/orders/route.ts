@@ -3,13 +3,15 @@ import { getCurrentUser } from "@/lib/auth";
 import { errorResponse } from "@/lib/http";
 import { readPayableOrder, saveRazorpayOrderId } from "@/lib/order-payment";
 import { placeOrder } from "@/lib/place-order";
-import { createRazorpayOrder, razorpayConfigured, razorpayKeyId } from "@/lib/razorpay";
+import { publicRazorpayCheckout } from "@/lib/razorpay-config";
+import { createRazorpayOrder, razorpayConfigurationError, razorpayKeyId } from "@/lib/razorpay";
 import { checkoutSchema } from "@/lib/validators";
 
 export async function POST(request: Request) {
   try {
-    if (!razorpayConfigured()) {
-      return NextResponse.json({ error: "Razorpay is not configured yet. Add the test key id and key secret on the server." }, { status: 503 });
+    const configurationError = razorpayConfigurationError();
+    if (configurationError) {
+      return NextResponse.json({ error: configurationError }, { status: 503 });
     }
     const user = await getCurrentUser();
     const body = checkoutSchema.parse(await request.json());
@@ -40,15 +42,13 @@ export async function POST(request: Request) {
       });
       await saveRazorpayOrderId(payable.orderNumber, razorpayOrderId);
     }
-    return NextResponse.json({
+    return NextResponse.json(publicRazorpayCheckout({
       orderNumber: payable.orderNumber,
       accessToken: payable.accessToken,
-      paid: false,
       keyId: razorpayKeyId(),
       razorpayOrderId,
       amount: payable.total * 100,
-      currency: "INR",
-    });
+    }));
   } catch (error) {
     return errorResponse(error);
   }
