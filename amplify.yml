@@ -14,6 +14,8 @@ frontend:
         - npm ci
     build:
       commands:
+        # RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET come from the Amplify environment.
+        # Do not put either value in this file. The secret must not use a NEXT_PUBLIC_ name.
         - NEXT_PUBLIC_SITE_URL=https://bazaardost.com npm run build
   artifacts:
     baseDirectory: .next

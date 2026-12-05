@@ -1,20 +1,29 @@
 import "server-only";
 import { OrderError } from "@/lib/place-order";
+import { razorpayConfigError } from "@/lib/razorpay-config";
 import { verifyRazorpaySignature } from "@/lib/razorpay-signature";
 
 export { verifyRazorpaySignature };
 
+function readServerEnv(name: string): string {
+  const value = process.env[name];
+  return typeof value === "string" ? value.trim() : "";
+}
+
 export function razorpayKeyId(): string {
-  return process.env.RAZORPAY_KEY_ID?.trim() || "";
+  return readServerEnv("RAZORPAY_KEY_ID") || readServerEnv("RAZOR_KEY_ID");
 }
 
 function razorpayKeySecret(): string {
-  return process.env.RAZORPAY_KEY_SECRET?.trim() || "";
+  return readServerEnv("RAZORPAY_KEY_SECRET") || readServerEnv("RAZOR_KEY_SECRET");
+}
+
+export function razorpayConfigurationError(): string | null {
+  return razorpayConfigError(razorpayKeyId(), razorpayKeySecret());
 }
 
 export function razorpayConfigured(): boolean {
-  const keyId = razorpayKeyId();
-  return keyId.startsWith("rzp_") && razorpayKeySecret().length >= 8;
+  return razorpayConfigurationError() === null;
 }
 
 async function razorpayRequest(path: string, body?: unknown): Promise<Record<string, unknown>> {
