@@ -11,7 +11,7 @@ const fields: Array<{ name: keyof ShippingSettings; label: string; type?: string
   { name: "originCity", label: "Origin city" },
   { name: "originState", label: "Origin state" },
   { name: "originPincode", label: "Origin PIN" },
-  { name: "flat", label: "Flat shipping (₹)", type: "number" },
+  { name: "flat", label: "Extra base shipping (₹). Keep at 0", type: "number" },
   { name: "freeAbove", label: "Free shipping above (₹)", type: "number" },
   { name: "minDays", label: "Earliest delivery days" },
   { name: "maxDays", label: "Latest delivery days" },

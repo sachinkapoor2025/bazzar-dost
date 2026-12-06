@@ -1,5 +1,5 @@
 export type ImageRecord = { id: string; url: string; alt: string; sortOrder: number };
-export type VariantRecord = { id: string; name: string; sku: string; price: number | null; stock: number; image: string };
+export type VariantRecord = { id: string; name: string; sku: string; price: number | null; stock: number; image: string; weightG?: number };
 
 export type Category = {
   id: string;
@@ -34,6 +34,7 @@ export type Product = {
   images: ImageRecord[];
   variants: VariantRecord[];
   version: number;
+  weightG?: number;
 };
 
 export type HydratedProduct = Product & {

@@ -29,6 +29,8 @@ export type StoredOrder = {
   subtotal: number;
   discount: number;
   shipping: number;
+  packing?: number;
+  courier?: string;
   total: number;
   couponCode: string;
   razorpayOrderId?: string;

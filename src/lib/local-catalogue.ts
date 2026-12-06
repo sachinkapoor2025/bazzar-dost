@@ -13,7 +13,10 @@ import {
 import type { Category, HydratedProduct } from "../../apps/api/src/lib/types";
 import { categories as starterCategories } from "../../apps/api/src/starter-catalog";
 import shopifyCatalogueJson from "@/data/shopify-catalogue.json";
-import { CATALOGUE_PRICE_ADD_RUPEES, MAX_LINE_QTY, PAGE_SIZE, sellingPrice } from "@/lib/commerce";
+import christmasCatalogueJson from "@/data/christmas-catalogue.json";
+import { removedSlugSet, sellingPriceForSlug, upgradesForSlug } from "@/lib/checkout-pricing";
+import { upgradesForWeight } from "@/lib/shipping-rates";
+import { CATALOGUE_PRICE_ADD_RUPEES, FREE_SHIPPING_ABOVE, MAX_LINE_QTY, PACKING_RUPEES, PAGE_SIZE, sellingPrice } from "@/lib/commerce";
 import { productSchema } from "@/lib/validators";
 import { displayImages, duplicateListingIds, isLoadableProductImage } from "@/lib/product-images";
 import { rankBestSellers, rankMostSearched, rankTrending, type EngagementScore } from "@/lib/trending";
@@ -46,6 +49,27 @@ type ShopifyCatalogue = {
 };
 
 const shopifyCatalogue = shopifyCatalogueJson as ShopifyCatalogue;
+
+type ChristmasCatalogue = {
+  category: { slug: string; name: string; description: string; sortOrder: number; image: string };
+  products: Array<{
+    slug: string;
+    name: string;
+    sku: string;
+    description: string;
+    shortDescription: string;
+    price: number;
+    compareAtPrice: number | null;
+    stock: number;
+    weightG: number;
+    categorySlug: string;
+    specifications: string[][];
+    images: Array<{ url: string; alt: string }>;
+    variants: Array<{ name: string; sku: string; price: number; stock: number; weightG: number }>;
+  }>;
+};
+
+const christmasCatalogue = christmasCatalogueJson as ChristmasCatalogue;
 
 const builtAt = Date.now();
 
@@ -105,11 +129,25 @@ function buildCatalogue(): { categories: Category[]; products: HydratedProduct[]
     categories.push(category);
     bySlug.set(extra.slug, category);
   }
+  if (!bySlug.has(christmasCatalogue.category.slug)) {
+    const category: Category = {
+      id: `cat_${christmasCatalogue.category.slug}`,
+      name: christmasCatalogue.category.name,
+      slug: christmasCatalogue.category.slug,
+      description: christmasCatalogue.category.description,
+      image: christmasCatalogue.category.image,
+      sortOrder: christmasCatalogue.category.sortOrder,
+      parentId: null,
+    };
+    categories.push(category);
+    bySlug.set(category.slug, category);
+  }
   // Demo seed products only have generated green placeholder art and are not in the
   // supplier catalogue. They stay in the seed file, and are left out of the storefront.
-  const imported = shopifyCatalogue.products.map((product, index) => {
+  const imported: HydratedProduct[] = shopifyCatalogue.products.map((product, index) => {
     const category = bySlug.get(product.categorySlug);
     if (!category) throw new Error(`Catalogue product ${product.slug} has no category.`);
+    const officialPrice = sellingPriceForSlug(product.slug);
     const createdAt = new Date(builtAt - index * 60 * 1000).toISOString();
     const images = displayImages(product.images).map((image, imageIndex) => ({
       id: `img_${product.slug}_${imageIndex}`,
@@ -124,7 +162,7 @@ function buildCatalogue(): { categories: Category[]; products: HydratedProduct[]
       sku: product.sku,
       description: product.description,
       shortDescription: product.shortDescription,
-      price: product.price + CATALOGUE_PRICE_ADD_RUPEES,
+      price: officialPrice ?? product.price + CATALOGUE_PRICE_ADD_RUPEES,
       compareAtPrice: product.compareAtPrice,
       stock: product.variants.length ? 0 : product.stock,
       categoryId: category.id,
@@ -150,6 +188,53 @@ function buildCatalogue(): { categories: Category[]; products: HydratedProduct[]
       category: categoryView(category, categories),
     } satisfies HydratedProduct;
   });
+  const existingSlugs = new Set(imported.map((product) => product.slug));
+  for (const product of christmasCatalogue.products) {
+    if (existingSlugs.has(product.slug)) continue;
+    const category = bySlug.get(product.categorySlug);
+    if (!category) throw new Error(`Christmas product ${product.slug} has no category.`);
+    const createdAt = new Date(builtAt).toISOString();
+    const images = displayImages(product.images).map((image, imageIndex) => ({
+      id: `img_${product.slug}_${imageIndex}`,
+      url: image.url,
+      alt: image.alt || product.name,
+      sortOrder: imageIndex,
+    }));
+    imported.push({
+      id: `prod_${product.slug}`,
+      name: product.name,
+      slug: product.slug,
+      sku: product.sku,
+      description: product.description,
+      shortDescription: product.shortDescription,
+      price: product.price,
+      compareAtPrice: product.compareAtPrice,
+      stock: product.variants.length ? 0 : product.stock,
+      categoryId: category.id,
+      specifications: JSON.stringify(product.specifications.map((pair) => ({ label: pair[0] ?? "", value: pair[1] ?? "" }))),
+      isActive: images.length > 0,
+      isFeatured: false,
+      wholesaleEligible: false,
+      minOrderQty: null,
+      wholesalePrice: null,
+      viewCount: 0,
+      createdAt,
+      updatedAt: createdAt,
+      images,
+      variants: product.variants.map((variant) => ({
+        id: `var_${product.slug}_${variant.sku}`,
+        name: variant.name,
+        sku: variant.sku,
+        price: variant.price,
+        stock: variant.stock,
+        image: "",
+        weightG: variant.weightG,
+      })),
+      version: 1,
+      weightG: product.variants.length ? undefined : product.weightG,
+      category: categoryView(category, categories),
+    });
+  }
   const hidden = duplicateListingIds(
     imported.filter((product) => product.isActive).map((product) => ({
       id: product.id,
@@ -158,8 +243,9 @@ function buildCatalogue(): { categories: Category[]; products: HydratedProduct[]
       price: product.price,
     })),
   );
+  const removed = removedSlugSet();
   for (const product of imported) {
-    if (hidden.has(product.id)) product.isActive = false;
+    if (hidden.has(product.id) || removed.has(product.slug)) product.isActive = false;
   }
   repairCategoryImages(categories, imported);
   return { categories, products: imported };
@@ -220,7 +306,8 @@ type ProductOverride = {
   minOrderQty?: number | null;
   wholesalePrice?: number | null;
   images?: Array<{ url: string; alt: string }>;
-  variants?: Array<{ name: string; sku: string; price: number | null; stock: number }>;
+  variants?: Array<{ name: string; sku: string; price: number | null; stock: number; weightG?: number }>;
+  weightG?: number;
 };
 
 const OVERRIDE_FILE = path.join(process.cwd(), "data", "product-overrides.json");
@@ -272,6 +359,7 @@ function applyOverride(product: HydratedProduct, patch: ProductOverride) {
       sortOrder: index,
     }));
   }
+  if (patch.weightG !== undefined) product.weightG = patch.weightG || undefined;
   if (patch.variants) {
     product.variants = patch.variants.map((variant, index) => ({
       id: product.variants.find((item) => item.sku === variant.sku)?.id || product.variants[index]?.id || `var_${variant.sku || index}`,
@@ -280,8 +368,16 @@ function applyOverride(product: HydratedProduct, patch: ProductOverride) {
       price: variant.price,
       stock: variant.stock,
       image: "",
+      weightG: variant.weightG,
     }));
     product.stock = product.variants.length ? 0 : product.stock;
+  }
+}
+
+function enforceRemovedProducts() {
+  const removed = removedSlugSet();
+  for (const product of catalogue.products) {
+    if (removed.has(product.slug)) product.isActive = false;
   }
 }
 
@@ -291,6 +387,7 @@ function applyProductOverrides() {
     const patch = overrides[product.id];
     if (patch) applyOverride(product, patch);
   }
+  enforceRemovedProducts();
 }
 
 applyProductOverrides();
@@ -309,6 +406,7 @@ export function setLocalProductFlags(id: string, patch: { isActive?: boolean; is
   overrides[id] = current;
   writeProductOverrides(overrides);
   applyOverride(product, current);
+  enforceRemovedProducts();
   return true;
 }
 
@@ -335,7 +433,8 @@ export function updateLocalProduct(id: string, input: unknown): { id: string } |
       url: image.url,
       alt: image.alt || parsed.name,
     })),
-    variants: parsed.variants.map((variant) => ({ name: variant.name, sku: variant.sku, price: variant.price ?? null, stock: variant.stock })),
+    weightG: parsed.weightG ?? undefined,
+    variants: parsed.variants.map((variant) => ({ name: variant.name, sku: variant.sku, price: variant.price ?? null, stock: variant.stock, weightG: variant.weightG ?? undefined })),
   };
   const overrides = readProductOverrides();
   overrides[id] = patch;
@@ -350,6 +449,7 @@ export function updateLocalProduct(id: string, input: unknown): { id: string } |
     for (const variant of product.variants) stock[variant.id] = variant.stock;
   }
   writeStockOverlay(stock);
+  enforceRemovedProducts();
   return { id: product.id };
 }
 
@@ -509,7 +609,7 @@ export function localHome() {
     },
     announcement: {
       title: "Shipping at checkout",
-      message: "Shipping is ₹49, and free when the payable product total reaches ₹999.",
+      message: `XpressBees Surface shipping is included in the product price. Base shipping is free from ₹${FREE_SHIPPING_ABOVE}. Packing is ₹${PACKING_RUPEES} once per order.`,
       href: "/shipping-policy",
     },
     coupons: [{ id: "cpn_welcome50", code: "WELCOME50", type: "FIXED", value: 50, minSubtotal: 499 }],
@@ -632,7 +732,7 @@ export function localQuote(items: Array<{ productId: string; variantId?: string 
     if (!product) {
       return {
         key, productId: item.productId, variantId: item.variantId || null, slug: "", name: "Unavailable product", variantName: null,
-        unitPrice: 0, image: "", sku: "", qty: item.qty, maxQty: 0, available: false, message: "This product is no longer available.",
+        unitPrice: 0, image: "", sku: "", qty: item.qty, maxQty: 0, available: false, upgrades: upgradesForSlug(""), message: "This product is no longer available.",
       };
     }
     const image = product.images[0]?.url || "";
@@ -641,7 +741,7 @@ export function localQuote(items: Array<{ productId: string; variantId?: string 
       if (!variant) {
         return {
           key, productId: product.id, variantId: item.variantId || null, slug: product.slug, name: product.name, variantName: null,
-          unitPrice: product.price, image, sku: product.sku, qty: item.qty, maxQty: 0, available: false,
+          unitPrice: product.price, image, sku: product.sku, qty: item.qty, maxQty: 0, available: false, upgrades: upgradesForSlug(product.slug),
           message: "Choose an option again on the product page.",
         };
       }
@@ -649,14 +749,14 @@ export function localQuote(items: Array<{ productId: string; variantId?: string 
       return {
         key, productId: product.id, variantId: variant.id, slug: product.slug, name: product.name, variantName: variant.name,
         unitPrice: sellingPrice(product.price, variant.price), image: variant.image || image, sku: variant.sku, qty,
-        maxQty: Math.min(variant.stock, MAX_LINE_QTY), available: qty > 0,
+        maxQty: Math.min(variant.stock, MAX_LINE_QTY), available: qty > 0, upgrades: variant.weightG ? upgradesForWeight(variant.weightG) : upgradesForSlug(product.slug),
         message: qty === 0 ? "Out of stock." : qty < item.qty ? `Only ${qty} available.` : undefined,
       };
     }
     const qty = Math.min(item.qty, product.stock, MAX_LINE_QTY);
     return {
       key, productId: product.id, variantId: null, slug: product.slug, name: product.name, variantName: null,
-      unitPrice: product.price, image, sku: product.sku, qty, maxQty: Math.min(product.stock, MAX_LINE_QTY), available: qty > 0,
+      unitPrice: product.price, image, sku: product.sku, qty, maxQty: Math.min(product.stock, MAX_LINE_QTY), available: qty > 0, upgrades: product.weightG ? upgradesForWeight(product.weightG) : upgradesForSlug(product.slug),
       message: qty === 0 ? "Out of stock." : qty < item.qty ? `Only ${qty} available.` : undefined,
     };
   });

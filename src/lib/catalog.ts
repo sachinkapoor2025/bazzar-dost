@@ -3,7 +3,7 @@ import { api } from "@/lib/backend";
 import { selectDailyDeals } from "@/lib/deals";
 import { loadEngagementScores } from "@/lib/engagement";
 import { loadSoldUnits } from "@/lib/sales";
-import { FREE_SHIPPING_ABOVE, SHIPPING_FLAT_RUPEES, parseRating, parseRupee, priceBounds } from "@/lib/commerce";
+import { FREE_SHIPPING_ABOVE, PACKING_RUPEES, parseRating, parseRupee, priceBounds } from "@/lib/commerce";
 import { databaseConfigured, readDatabase } from "@/lib/db";
 import { listStoreReviews } from "@/lib/local-reviews";
 import { loadReviewAverages } from "@/lib/product-review-store";
@@ -61,6 +61,7 @@ export type ProductRecord = {
   updatedAt: string;
   images: Array<{ id: string; url: string; alt: string; sortOrder: number }>;
   variants: VariantData[];
+  weightG?: number;
   category: { id: string; name: string; slug: string; parent: { name: string; slug: string } | null };
 };
 
@@ -238,7 +239,7 @@ async function loadAnnouncement() {
   }
   return {
     title: "Shipping at checkout",
-    message: `Shipping is ₹${SHIPPING_FLAT_RUPEES}, and free when the payable product total reaches ₹${FREE_SHIPPING_ABOVE}.`,
+    message: `XpressBees Surface shipping is included in the product price. Base shipping is free from ₹${FREE_SHIPPING_ABOVE}. Packing is ₹${PACKING_RUPEES} once per order.`,
     href: "/shipping-policy",
   };
 }

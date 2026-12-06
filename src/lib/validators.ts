@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { MAX_LINE_QTY } from "@/lib/commerce";
+import { COURIER_OPTIONS, MAX_LINE_QTY } from "@/lib/commerce";
 import { isAllowedImageUrl } from "@/lib/images";
 import { ORDER_STATUS_VALUES } from "@/lib/order-progress";
 import { INDIAN_STATES } from "@/lib/states";
@@ -71,6 +71,7 @@ export const checkoutSchema = z.object({
   pincode: z.string().trim().regex(/^\d{6}$/, "Enter a 6-digit PIN code."),
   notes: z.string().trim().max(400).optional().default(""),
   couponCode: z.string().trim().max(40).optional().default(""),
+  courier: z.enum([COURIER_OPTIONS[0].id, COURIER_OPTIONS[1].id, COURIER_OPTIONS[2].id, COURIER_OPTIONS[3].id]).default("xb-surface"),
   items: z.array(cartItemSchema).min(1, "Your cart is empty.").max(30),
 });
 
@@ -126,6 +127,7 @@ const variantSchema = z.object({
   sku: z.string().trim().min(2).max(40),
   price: z.number().int().positive().nullable().optional(),
   stock: z.number().int().min(0).max(100000),
+  weightG: z.number().int().min(1).max(50000).nullable().optional(),
 });
 
 export const productSchema = z.object({
@@ -137,6 +139,7 @@ export const productSchema = z.object({
   price: z.number().int().positive(),
   compareAtPrice: z.number().int().positive().nullable().optional(),
   stock: z.number().int().min(0).max(100000),
+  weightG: z.number().int().min(1).max(50000).nullable().optional(),
   categoryId: z.string().min(1),
   specifications: z.array(specSchema).max(20).optional().default([]),
   isActive: z.boolean(),
@@ -145,7 +148,7 @@ export const productSchema = z.object({
   minOrderQty: z.number().int().positive().max(10000).nullable().optional(),
   wholesalePrice: z.number().int().positive().nullable().optional(),
   images: z.array(imageSchema).max(24).optional().default([]),
-  variants: z.array(variantSchema).max(12).optional().default([]),
+  variants: z.array(variantSchema).max(24).optional().default([]),
 }).superRefine((value, ctx) => {
   if (value.compareAtPrice != null && value.compareAtPrice <= value.price) {
     ctx.addIssue({

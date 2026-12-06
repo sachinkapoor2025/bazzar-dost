@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Info } from "@/components/info";
 import { JsonLd } from "@/components/json-ld";
-import { FREE_SHIPPING_ABOVE, SHIPPING_FLAT_RUPEES } from "@/lib/commerce";
+import { FREE_SHIPPING_ABOVE, PACKING_RUPEES } from "@/lib/commerce";
 import { formatINR } from "@/lib/format";
 
 export const metadata: Metadata = {
@@ -14,7 +14,7 @@ export const metadata: Metadata = {
 const faqs = [
   ["Why does a product say out of stock?", "The product page and the product card use the quantity stored for that item. When the quantity is zero, Add to cart is turned off and the label says out of stock. In-stock products can still be ordered."],
   ["How do I pay?", "Checkout uses Razorpay. The order stays unpaid until this shop verifies the Razorpay payment. Card and UPI details are entered in Razorpay, not stored on this website."],
-  ["How is shipping calculated?", `Shipping is ${formatINR(SHIPPING_FLAT_RUPEES)} when the payable product total is below ${formatINR(FREE_SHIPPING_ABOVE)}, and free from that amount. No delivery-day promise is made on the website.`],
+  ["How is shipping calculated?", `XpressBees Surface shipping is included in the product price. Base shipping is free when the payable product total reaches ${formatINR(FREE_SHIPPING_ABOVE)}. Packing of ${formatINR(PACKING_RUPEES)} is added once per order. A faster courier adds that product's difference from XpressBees Surface. No delivery-day promise is made on the website.`],
   ["When is a product a deal?", "Only when the catalogue stores a compare-at price that is higher than the selling price. The percentage is calculated from those two numbers."],
   ["What is a best seller?", "A product that has been ordered. Cancelled orders are not counted. If nobody has ordered yet, the best-seller list is empty."],
   ["Does a wholesale enquiry place an order?", "No. It stores a message. Quantity prices apply in the cart only if you check out at the retail price. Wholesale prices are confirmed by the store."],

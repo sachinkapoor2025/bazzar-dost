@@ -1,6 +1,20 @@
-export const SHIPPING_FLAT_RUPEES = 49;
+export const SHIPPING_FLAT_RUPEES = 0;
 export const FREE_SHIPPING_ABOVE = 999;
+export const PACKING_RUPEES = 15;
 export const CATALOGUE_PRICE_ADD_RUPEES = 99;
+
+export const COURIER_OPTIONS = [
+  { id: "xb-surface", name: "XpressBees Surface", detail: "Default delivery, 3 business days" },
+  { id: "delhivery-surface", name: "Delhivery Surface", detail: "Surface upgrade" },
+  { id: "xb-air", name: "XpressBees Air", detail: "Air upgrade" },
+  { id: "delhivery-air", name: "Delhivery Air", detail: "Air upgrade" },
+] as const;
+
+export type CourierId = (typeof COURIER_OPTIONS)[number]["id"];
+
+export function isCourierId(value: string): value is CourierId {
+  return COURIER_OPTIONS.some((courier) => courier.id === value);
+}
 export const MAX_LINE_QTY = 10;
 export const NEW_ARRIVAL_DAYS = 90;
 export const PAGE_SIZE = 12;
@@ -28,6 +42,23 @@ export function shippingCharge(subtotalAfterDiscount: number): number {
   return shippingFromRules(subtotalAfterDiscount);
 }
 
+export function packingCharge(subtotal: number, packing = PACKING_RUPEES): number {
+  if (subtotal <= 0) return 0;
+  return Math.max(0, Math.round(packing));
+}
+
+export function courierUpgradeAmount(
+  lines: Array<{ qty: number; upgrades?: Partial<Record<CourierId, number>> }>,
+  courier: CourierId,
+): number {
+  if (courier === "xb-surface") return 0;
+  return lines.reduce((sum, line) => {
+    const upgrade = line.upgrades?.[courier] ?? 0;
+    if (!Number.isFinite(upgrade) || upgrade <= 0 || !Number.isInteger(line.qty) || line.qty < 1) return sum;
+    return sum + Math.round(upgrade) * line.qty;
+  }, 0);
+}
+
 export function couponDiscount(subtotal: number, coupon: CouponRule | null): number {
   if (!coupon || subtotal <= 0) return 0;
   if (subtotal < coupon.minSubtotal) return 0;
@@ -41,8 +72,8 @@ export function couponDiscount(subtotal: number, coupon: CouponRule | null): num
   return 0;
 }
 
-export function orderTotal(subtotal: number, discount: number, shipping: number): number {
-  return Math.max(0, subtotal - discount) + Math.max(0, shipping);
+export function orderTotal(subtotal: number, discount: number, shipping: number, packing = 0): number {
+  return Math.max(0, subtotal - discount) + Math.max(0, shipping) + Math.max(0, packing);
 }
 
 export function sellingPrice(basePrice: number, variantPrice: number | null | undefined): number {

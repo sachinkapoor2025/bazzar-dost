@@ -1,0 +1,13 @@
+{
+  "slabGrams": 500,
+  "packingAllowanceGrams": 50,
+  "packingRupees": 15,
+  "freeShippingAbove": 999,
+  "ratesPerSlab": {
+    "xb-surface": 55.41,
+    "delhivery-surface": 69.41,
+    "xb-air": 73.81,
+    "delhivery-air": 85.08
+  },
+  "notes": "Started 500g slabs from the Christmas Shipping Rate Card. XpressBees Surface is included in the product price. An upgrade is the selected courier's slab cost minus the XpressBees Surface slab cost. The ₹15 packing fee stays separate."
+}

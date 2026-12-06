@@ -1,4 +1,4 @@
-import { FREE_SHIPPING_ABOVE, SHIPPING_FLAT_RUPEES } from "@/lib/commerce";
+import { FREE_SHIPPING_ABOVE, PACKING_RUPEES } from "@/lib/commerce";
 import { formatINR } from "@/lib/format";
 
 export type DeliveryRules = {
@@ -33,7 +33,7 @@ function configuredEstimate(minRaw: string | undefined, maxRaw: string | undefin
 }
 
 function shippingLine(): string {
-  return `Shipping is ${formatINR(SHIPPING_FLAT_RUPEES)}, or free when the payable product total reaches ${formatINR(FREE_SHIPPING_ABOVE)}.`;
+  return `XpressBees Surface shipping is included in the product price. Base shipping is free from ${formatINR(FREE_SHIPPING_ABOVE)}. Packing is ${formatINR(PACKING_RUPEES)} once per order.`;
 }
 
 export function rulesFromEnv(env: NodeJS.ProcessEnv = process.env): DeliveryRules {

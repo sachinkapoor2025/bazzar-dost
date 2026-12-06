@@ -511,7 +511,7 @@ async function main() {
     await prisma.promotion.create({
       data: {
         title: "Shipping at checkout",
-        message: "Shipping is ₹49, and free when the payable product total reaches ₹999.",
+        message: "XpressBees Surface shipping is included in the product price. Base shipping is free from ₹999. Packing is ₹15 once per order.",
         href: "/shipping-policy",
         kind: "announcement",
         active: true,

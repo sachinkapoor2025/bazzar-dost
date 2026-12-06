@@ -160,6 +160,8 @@ model Order {
   subtotal       Int
   discount       Int         @default(0)
   shipping       Int
+  packing        Int         @default(0)
+  courier        String      @default("")
   total          Int
   couponCode       String      @default("")
   razorpayOrderId  String      @default("")
