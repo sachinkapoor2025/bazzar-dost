@@ -41,9 +41,9 @@ Local admin uploads stay under `public/uploads`. Production uploads go through t
 - Trending products are ordered by real product-page views.
 - New arrivals are products added in the last 90 days.
 - The cart and guest wishlist stay in the browser. A signed-in wishlist is stored on the account.
-- Checkout accepts cash on delivery only. The order is saved as unpaid and stock is reserved. Card numbers are not collected, and payment is not marked successful by the checkout page.
-- Shipping is ₹49, and free when the payable product total is ₹999 or more. No delivery date is promised.
-- Displayed prices are the goods total. Checkout does not add a separate tax line.
+- Checkout uses Razorpay. The order stays unpaid until the payment signature is verified. Card numbers are entered in Razorpay, not on this website.
+- XpressBees Surface shipping is included in the product price. Base shipping is free from ₹999. Packing is ₹15 once per order. Delhivery Surface, XpressBees Air, and Delhivery Air add the per-product difference from XpressBees Surface.
+- Displayed prices exclude the packing charge. Checkout does not add a separate tax line.
 - The starter coupon `WELCOME50` takes ₹50 off a subtotal of ₹499 or more. Disable it in admin if you do not want to offer it.
 - Contact, wholesale, and newsletter forms are saved for the admin inbox.
 - Password reset sends email only when `SMTP_HOST`, `SMTP_PORT`, and `SMTP_FROM` are set.

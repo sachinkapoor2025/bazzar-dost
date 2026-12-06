@@ -6,7 +6,7 @@ import { useCart } from "@/components/cart-provider";
 import { trackStoreEvent } from "@/components/site-analytics";
 import { usePreferences } from "@/components/preferences-provider";
 import { buttonClass, fieldClass, labelClass } from "@/components/ui";
-import { couponDiscount, FREE_SHIPPING_ABOVE, orderTotal, SHIPPING_FLAT_RUPEES, shippingFromRules } from "@/lib/commerce";
+import { COURIER_OPTIONS, couponDiscount, courierUpgradeAmount, FREE_SHIPPING_ABOVE, orderTotal, PACKING_RUPEES, packingCharge, SHIPPING_FLAT_RUPEES, shippingFromRules, type CourierId } from "@/lib/commerce";
 import { formatINR } from "@/lib/format";
 import { INDIAN_STATES } from "@/lib/states";
 import type { CartLine, PublicUser } from "@/lib/types";
@@ -23,7 +23,7 @@ type Address = {
   pincode: string;
 };
 
-type QuoteLine = CartLine & { available: boolean; message?: string };
+type QuoteLine = CartLine & { available: boolean; message?: string; upgrades?: Partial<Record<CourierId, number>> };
 
 export function CheckoutForm({
   mode,
@@ -44,7 +44,8 @@ export function CheckoutForm({
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
   const [priced, setPriced] = useState(false);
-  const [shipRules, setShipRules] = useState({ flat: SHIPPING_FLAT_RUPEES, freeAbove: FREE_SHIPPING_ABOVE });
+  const [courier, setCourier] = useState<CourierId>("xb-surface");
+  const [shipRules, setShipRules] = useState({ flat: SHIPPING_FLAT_RUPEES, freeAbove: FREE_SHIPPING_ABOVE, packing: PACKING_RUPEES });
   const [nudge, setNudge] = useState<{ title: string; message: string; href: string } | null>(null);
   const [form, setForm] = useState({
     name: user?.name || "",
@@ -87,8 +88,10 @@ export function CheckoutForm({
   }, [cart.lines, cart.ready, mode]);
 
   useEffect(() => {
-    fetch("/api/shipping").then((response) => response.json()).then((data: { flat?: number; freeAbove?: number }) => {
-      if (typeof data.flat === "number" && typeof data.freeAbove === "number") setShipRules({ flat: data.flat, freeAbove: data.freeAbove });
+    fetch("/api/shipping").then((response) => response.json()).then((data: { flat?: number; freeAbove?: number; packing?: number }) => {
+      if (typeof data.flat === "number" && typeof data.freeAbove === "number") {
+        setShipRules({ flat: data.flat, freeAbove: data.freeAbove, packing: typeof data.packing === "number" ? data.packing : PACKING_RUPEES });
+      }
     }).catch(() => undefined);
     fetch("/api/nudges").then((response) => response.json()).then((data: { nudges?: Array<{ title: string; message: string; href: string }> }) => {
       setNudge(data.nudges?.[0] || null);
@@ -98,8 +101,11 @@ export function CheckoutForm({
   const payable = lines.filter((line) => line.available);
   const subtotal = payable.reduce((sum, line) => sum + line.unitPrice * line.qty, 0);
   const discount = couponDiscount(subtotal, coupon);
-  const shipping = shippingFromRules(Math.max(0, subtotal - discount), shipRules);
-  const total = orderTotal(subtotal, discount, shipping);
+  const productPayable = Math.max(0, subtotal - discount);
+  const baseShipping = shippingFromRules(productPayable, shipRules);
+  const upgrade = courierUpgradeAmount(payable, courier);
+  const packing = packingCharge(subtotal, shipRules.packing);
+  const total = orderTotal(subtotal, discount, baseShipping + upgrade, packing);
   const checkoutTracked = useRef(false);
   useEffect(() => {
     if (checkoutTracked.current || payable.length === 0) return;
@@ -175,6 +181,7 @@ export function CheckoutForm({
         idempotencyKey,
         ...form,
         couponCode,
+        courier,
         items: payable.map((line) => ({ productId: line.productId, variantId: line.variantId, qty: line.qty })),
       }),
     });
@@ -281,6 +288,22 @@ export function CheckoutForm({
         <label className={labelClass}>PIN code<input className={fieldClass} required value={form.pincode} onChange={(event) => setForm({ ...form, pincode: event.target.value })} /></label>
         <label className={labelClass}>Notes, optional<input className={fieldClass} value={form.notes} onChange={(event) => setForm({ ...form, notes: event.target.value })} /></label>
         <fieldset className="rounded-2xl border border-cream-300 p-3">
+          <legend className="px-1 text-sm font-semibold">Courier</legend>
+          <div className="grid gap-2">
+            {COURIER_OPTIONS.map((option) => {
+              const extra = option.id === "xb-surface" ? 0 : courierUpgradeAmount(payable, option.id);
+              return (
+                <label key={option.id} className="flex gap-2 text-sm leading-6">
+                  <input type="radio" name="courier" value={option.id} checked={courier === option.id} onChange={() => setCourier(option.id)} />
+                  <span>
+                    <strong>{option.name}</strong> — {option.detail}. {option.id === "xb-surface" ? "Included in the product price." : `Additional ${formatINR(extra)}.`}
+                  </span>
+                </label>
+              );
+            })}
+          </div>
+        </fieldset>
+        <fieldset className="rounded-2xl border border-cream-300 p-3">
           <legend className="px-1 text-sm font-semibold">Payment</legend>
           <label className="flex gap-2 text-sm leading-6">
             <input type="radio" name="payment" value="razorpay" checked readOnly />
@@ -290,15 +313,19 @@ export function CheckoutForm({
       </div>
       <aside className="order-1 h-fit rounded-2xl border border-cream-300 bg-white p-4 lg:order-none">
         <h2 className="font-display text-2xl">Payable {formatINR(total)}</h2>
-        <p className="mt-1 text-xs leading-5 text-muted">Shipping is {formatINR(shipping)} now. It is {formatINR(SHIPPING_FLAT_RUPEES)} until the payable product total reaches {formatINR(FREE_SHIPPING_ABOVE)}.</p>
+        <p className="mt-1 text-xs leading-5 text-muted">XpressBees Surface is included in the product price. Base shipping is free from {formatINR(shipRules.freeAbove)}. Packing is charged once for the order.</p>
         <ul className="mt-3 space-y-2 text-sm">
-          {lines.map((line) => (
-            <li key={line.key} className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1">
-              <span className="min-w-0 break-words">{line.name}{line.variantName ? ` — ${line.variantName}` : ""} × {line.qty}</span>
-              <span className="shrink-0">{line.available ? formatINR(line.unitPrice * line.qty) : "Unavailable"}</span>
-              {line.message ? <span className="block basis-full text-[#7F1D1D]">{line.message}</span> : null}
-            </li>
-          ))}
+          {lines.map((line) => {
+            const lineUpgrade = line.available && courier !== "xb-surface" ? (line.upgrades?.[courier] || 0) * line.qty : 0;
+            return (
+              <li key={line.key} className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1">
+                <span className="min-w-0 break-words">{line.name}{line.variantName ? ` — ${line.variantName}` : ""} × {line.qty}</span>
+                <span className="shrink-0">{line.available ? formatINR(line.unitPrice * line.qty) : "Unavailable"}</span>
+                {lineUpgrade > 0 ? <span className="block basis-full text-muted">Courier upgrade {formatINR(lineUpgrade)}</span> : null}
+                {line.message ? <span className="block basis-full text-[#7F1D1D]">{line.message}</span> : null}
+              </li>
+            );
+          })}
         </ul>
         <div className="mt-3 flex gap-2">
           <label className="sr-only" htmlFor="coupon">Coupon</label>
@@ -309,7 +336,9 @@ export function CheckoutForm({
         <dl className="mt-4 space-y-1 text-sm">
           <div className="flex justify-between"><dt>Subtotal</dt><dd>{formatINR(subtotal)}</dd></div>
           <div className="flex justify-between"><dt>Discount</dt><dd>{formatINR(discount)}</dd></div>
-          <div className="flex justify-between"><dt>Shipping</dt><dd>{formatINR(shipping)}</dd></div>
+          <div className="flex justify-between"><dt>Packing</dt><dd>{formatINR(packing)}</dd></div>
+          <div className="flex justify-between"><dt>Shipping</dt><dd>{baseShipping > 0 ? formatINR(baseShipping) : productPayable >= shipRules.freeAbove ? "Free" : "Included"}</dd></div>
+          {upgrade > 0 ? <div className="flex justify-between"><dt>Courier upgrade</dt><dd>{formatINR(upgrade)}</dd></div> : null}
           <div className="flex justify-between font-semibold"><dt>Total</dt><dd>{formatINR(total)}</dd></div>
         </dl>
         <p className="mt-2 text-xs leading-5 text-muted">The total is calculated on the server. Card details stay in Razorpay. If you close the window, you can pay again without creating a second order.</p>

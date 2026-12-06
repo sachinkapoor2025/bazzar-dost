@@ -13,7 +13,8 @@ import { Container } from "@/components/ui";
 import { getCurrentUser } from "@/lib/auth";
 import { boughtTogether, getProduct, parseSpecs, relatedProducts, toCard } from "@/lib/catalog";
 import { getProductReviewState } from "@/lib/product-review-store";
-import { FREE_SHIPPING_ABOVE, SHIPPING_FLAT_RUPEES } from "@/lib/commerce";
+import { FREE_SHIPPING_ABOVE, PACKING_RUPEES } from "@/lib/commerce";
+import { rateForSlug } from "@/lib/checkout-pricing";
 import { formatINR } from "@/lib/format";
 import { absoluteUrl, site } from "@/lib/site";
 
@@ -38,6 +39,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
   const product = await getProduct((await params).slug);
   if (!product) notFound();
   const card = toCard(product);
+  const courierRate = rateForSlug(product.slug);
   const specs = parseSpecs(product.specifications);
   const [related, together, user] = await Promise.all([
     relatedProducts(product.categoryId, product.id),
@@ -83,6 +85,8 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
                 stock: product.stock,
                 sku: product.sku,
                 image: images[0]?.url || "",
+                weightG: product.weightG,
+                upgrades: courierRate?.upgrades ?? null,
                 variants: card.variants,
               }}
             />
@@ -97,7 +101,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
           ) : null}
           <PincodeChecker />
           <div className="mt-4 space-y-2 text-sm leading-6 text-muted">
-            <p>Shipping is {formatINR(SHIPPING_FLAT_RUPEES)}, or free when the payable product total reaches {formatINR(FREE_SHIPPING_ABOVE)}. A delivery date is confirmed after the order is placed, unless the PIN check above shows a configured estimate.</p>
+            <p>The price is the product price excluding packing. XpressBees Surface shipping is included in that price. Packing of {formatINR(PACKING_RUPEES)} is added once per order at checkout. Base shipping is free from {formatINR(FREE_SHIPPING_ABOVE)}. A delivery date is confirmed after the order is placed, unless the PIN check above shows a configured estimate.</p>
             <p>Cancellation can be requested while an order is Placed or Confirmed. <a className="underline" href="/shipping-policy">Shipping policy</a> · <a className="underline" href="/returns">Return and refund policy</a></p>
           </div>
         </div>
@@ -109,7 +113,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
           <p className="mt-3 text-sm leading-7 text-muted">
             {product.name} is sold by {site.name}
             {card.inStock ? ` and ${card.stock} ${card.stock === 1 ? "unit is" : "units are"} available to order` : " and is currently out of stock"}.
-            {" "}The price on this page is the amount used at checkout. Shipping is {formatINR(SHIPPING_FLAT_RUPEES)} until the payable product total reaches {formatINR(FREE_SHIPPING_ABOVE)}, when shipping is free. Payment is cash on delivery.
+            {" "}The price on this page is the amount used at checkout. XpressBees Surface shipping is included, and packing is added once per order. Payment is collected with Razorpay.
           </p>
         </section>
         {specs.length > 0 ? (

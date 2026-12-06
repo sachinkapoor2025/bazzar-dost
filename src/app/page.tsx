@@ -7,7 +7,7 @@ import { SampleReviews } from "@/components/sample-reviews";
 import { JsonLd } from "@/components/json-ld";
 import { ProductGrid } from "@/components/product-card";
 import { Container, SectionTitle, buttonClass } from "@/components/ui";
-import { FREE_SHIPPING_ABOVE, SHIPPING_FLAT_RUPEES } from "@/lib/commerce";
+import { FREE_SHIPPING_ABOVE, PACKING_RUPEES } from "@/lib/commerce";
 import { getHomeBestSelling, getHomeData } from "@/lib/catalog";
 import { formatINR } from "@/lib/format";
 import { absoluteUrl, site } from "@/lib/site";
@@ -100,7 +100,7 @@ export default async function HomePage() {
         />
         <div className="absolute inset-x-0 bottom-0 bg-forest-950/75 px-4 py-4 text-cream-50 sm:px-8">
           <h1 id="home-banner-title" className="font-display text-3xl sm:text-5xl">Everything you need, all in one place.</h1>
-          <p className="mt-1 max-w-xl text-sm text-cream-100">Pay with Razorpay. Shipping {formatINR(SHIPPING_FLAT_RUPEES)}, free from {formatINR(FREE_SHIPPING_ABOVE)}.</p>
+          <p className="mt-1 max-w-xl text-sm text-cream-100">Pay with Razorpay. XpressBees Surface shipping is included. Free base shipping from {formatINR(FREE_SHIPPING_ABOVE)}. Packing {formatINR(PACKING_RUPEES)} per order.</p>
           <div className="mt-3 flex flex-wrap gap-2">
             <Link href="/shop" className={buttonClass("gold")}>Shop now</Link>
             <Link href="/deals" className="inline-flex min-h-11 items-center rounded-full border border-cream-50 px-4 text-sm font-semibold text-cream-50">Today&apos;s deals</Link>
@@ -155,7 +155,7 @@ export default async function HomePage() {
           <div>
             <h2 id="offer" className="font-display text-3xl">Free shipping from {formatINR(FREE_SHIPPING_ABOVE)}</h2>
             <p className="mt-2 max-w-xl text-sm leading-6 text-cream-100">
-              Shipping is {formatINR(SHIPPING_FLAT_RUPEES)} below that total. Checkout uses Razorpay, and the order is marked paid only after the payment is verified.
+              XpressBees Surface shipping is included in the product price. Base shipping is free from this total. Packing is charged once at checkout. Checkout uses Razorpay, and the order is marked paid only after the payment is verified.
               {offer ? ` Coupon ${offer.code} is active in the catalogue.` : ""}
             </p>
           </div>

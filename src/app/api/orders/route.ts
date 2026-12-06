@@ -23,6 +23,7 @@ export async function POST(request: Request) {
       phone: body.phone,
       notes: body.notes,
       couponCode: body.couponCode,
+      courier: body.courier,
       address: { line1: body.line1, line2: body.line2, city: body.city, state: body.state, pincode: body.pincode },
       items: body.items.map((item) => ({ productId: item.productId, variantId: item.variantId, qty: item.qty })),
     });

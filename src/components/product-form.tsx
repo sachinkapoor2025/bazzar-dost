@@ -7,7 +7,7 @@ import { slugify } from "@/lib/format";
 
 type CategoryOption = { id: string; name: string };
 type Spec = { label: string; value: string };
-type Variant = { name: string; sku: string; price: number | null; stock: number };
+type Variant = { name: string; sku: string; price: number | null; stock: number; weightG?: number | null };
 
 export type ProductFormValue = {
   id?: string;
@@ -19,6 +19,7 @@ export type ProductFormValue = {
   price: number;
   compareAtPrice: number | null;
   stock: number;
+  weightG?: number | null;
   categoryId: string;
   specifications: Spec[];
   isActive: boolean;
@@ -38,7 +39,7 @@ export function ProductForm({ categories, initial }: { categories: CategoryOptio
   const [slug, setSlug] = useState(initial?.slug || "");
   const [images, setImages] = useState((initial?.images || []).map((image) => image.url).join("\n"));
   const [specs, setSpecs] = useState((initial?.specifications || []).map((spec) => `${spec.label} | ${spec.value}`).join("\n"));
-  const [variants, setVariants] = useState((initial?.variants || []).map((variant) => `${variant.name} | ${variant.sku} | ${variant.price ?? ""} | ${variant.stock}`).join("\n"));
+  const [variants, setVariants] = useState((initial?.variants || []).map((variant) => `${variant.name} | ${variant.sku} | ${variant.price ?? ""} | ${variant.stock} | ${variant.weightG ?? ""}`).join("\n"));
 
   async function upload(event: React.ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
@@ -73,6 +74,7 @@ export function ProductForm({ categories, initial }: { categories: CategoryOptio
       price: Number(form.get("price")),
       compareAtPrice: numberOrNull("compareAtPrice"),
       stock: Number(form.get("stock") || 0),
+      weightG: String(form.get("weightG") || "") ? Number(form.get("weightG")) : null,
       categoryId: String(form.get("categoryId") || ""),
       isActive: form.get("isActive") === "on",
       isFeatured: form.get("isFeatured") === "on",
@@ -85,8 +87,8 @@ export function ProductForm({ categories, initial }: { categories: CategoryOptio
       }),
       images: images.split("\n").map((line) => line.trim()).filter(Boolean).map((url) => ({ url, alt: name })),
       variants: variants.split("\n").map((line) => line.trim()).filter(Boolean).map((line) => {
-        const [variantName, sku, price, stock] = line.split("|").map((part) => part.trim());
-        return { name: variantName, sku, price: price ? Number(price) : null, stock: Number(stock || 0) };
+        const [variantName, sku, price, stock, weight] = line.split("|").map((part) => part.trim());
+        return { name: variantName, sku, price: price ? Number(price) : null, stock: Number(stock || 0), weightG: weight ? Number(weight) : null };
       }),
     };
     const response = await fetch(initial?.id ? `/api/admin/products/${initial.id}` : "/api/admin/products", {
@@ -115,6 +117,7 @@ export function ProductForm({ categories, initial }: { categories: CategoryOptio
         <label className={labelClass}>Selling price<input name="price" type="number" min={1} defaultValue={initial?.price || ""} className={fieldClass} required /></label>
         <label className={labelClass}>Compare-at price<input name="compareAtPrice" type="number" min={1} defaultValue={initial?.compareAtPrice ?? ""} className={fieldClass} /></label>
         <label className={labelClass}>Stock without options<input name="stock" type="number" min={0} defaultValue={initial?.stock || 0} className={fieldClass} /></label>
+        <label className={labelClass}>Weight without options (g)<input name="weightG" type="number" min={1} defaultValue={initial?.weightG ?? ""} className={fieldClass} /></label>
       </div>
       <label className={labelClass}>Category
         <select name="categoryId" defaultValue={initial?.categoryId || categories[0]?.id} className={fieldClass}>
@@ -131,7 +134,7 @@ export function ProductForm({ categories, initial }: { categories: CategoryOptio
       <label className={labelClass}>Specifications, one per line as Label | Value
         <textarea value={specs} onChange={(event) => setSpecs(event.target.value)} className={`${fieldClass} min-h-24 py-2`} />
       </label>
-      <label className={labelClass}>Options, one per line as Name | SKU | Price | Stock. Leave price empty to use the selling price.
+      <label className={labelClass}>Options, one per line as Name | SKU | Price | Stock | Weight g. Leave price empty to use the selling price. Leave weight empty when the courier rate is already stored for the product.
         <textarea value={variants} onChange={(event) => setVariants(event.target.value)} className={`${fieldClass} min-h-24 py-2`} />
       </label>
       <label className={labelClass}>Image paths, one per line. Leave empty to generate a catalogue image.

@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useCart } from "@/components/cart-provider";
 import { buttonClass } from "@/components/ui";
-import { FREE_SHIPPING_ABOVE, SHIPPING_FLAT_RUPEES, shippingFromRules } from "@/lib/commerce";
+import { FREE_SHIPPING_ABOVE, PACKING_RUPEES, packingCharge, SHIPPING_FLAT_RUPEES, shippingFromRules } from "@/lib/commerce";
 import { formatINR, unoptimizedImage } from "@/lib/format";
 import { sizedImage } from "@/lib/images";
 import { formatMoney } from "@/lib/money";
@@ -19,7 +19,7 @@ export function CartView() {
   const { currency } = usePreferences();
   const [lines, setLines] = useState<QuoteLine[]>([]);
   const [error, setError] = useState("");
-  const [shipRules, setShipRules] = useState({ flat: SHIPPING_FLAT_RUPEES, freeAbove: FREE_SHIPPING_ABOVE });
+  const [shipRules, setShipRules] = useState({ flat: SHIPPING_FLAT_RUPEES, freeAbove: FREE_SHIPPING_ABOVE, packing: PACKING_RUPEES });
 
   useEffect(() => {
     if (!cart.ready) return;
@@ -41,17 +41,21 @@ export function CartView() {
   }, [cart.lines, cart.ready]);
 
   useEffect(() => {
-    fetch("/api/shipping").then((response) => response.json()).then((data: { flat?: number; freeAbove?: number }) => {
-      if (typeof data.flat === "number" && typeof data.freeAbove === "number") setShipRules({ flat: data.flat, freeAbove: data.freeAbove });
+    fetch("/api/shipping").then((response) => response.json()).then((data: { flat?: number; freeAbove?: number; packing?: number }) => {
+      if (typeof data.flat === "number" && typeof data.freeAbove === "number") {
+        setShipRules({ flat: data.flat, freeAbove: data.freeAbove, packing: typeof data.packing === "number" ? data.packing : PACKING_RUPEES });
+      }
     }).catch(() => undefined);
   }, []);
 
   const payable = lines.filter((line) => line.available);
   const subtotal = payable.reduce((sum, line) => sum + line.unitPrice * line.qty, 0);
   const shipping = shippingFromRules(subtotal, shipRules);
+  const packing = packingCharge(subtotal, shipRules.packing);
   const freeAbove = shipRules.freeAbove || FREE_SHIPPING_ABOVE;
   const remaining = Math.max(0, freeAbove - subtotal);
   const progress = freeAbove > 0 ? Math.min(100, Math.round((subtotal / freeAbove) * 100)) : 100;
+  const estimated = subtotal + shipping + packing;
 
   if (!cart.ready) return <p>Loading your cart…</p>;
   if (cart.lines.length === 0) {
@@ -87,15 +91,16 @@ export function CartView() {
       </ul>
       <aside className="h-fit rounded-2xl border border-cream-300 bg-white p-4">
         <h2 className="font-display text-2xl">Summary</h2>
-        <p className="mt-3 text-sm">{remaining === 0 ? `This subtotal qualifies for free shipping.` : `Add ${formatMoney(remaining, currency)} more for free shipping.`}</p>
+        <p className="mt-3 text-sm">{remaining === 0 ? "This subtotal qualifies for free base shipping." : `Add ${formatMoney(remaining, currency)} more for free base shipping. XpressBees Surface is already included in the product price.`}</p>
         <div className="mt-2 h-2 overflow-hidden rounded-full bg-cream-200" role="progressbar" aria-valuemin={0} aria-valuemax={freeAbove} aria-valuenow={Math.min(subtotal, freeAbove)} aria-label="Progress toward free shipping">
           <div className="h-full bg-forest-700" style={{ width: `${progress}%` }} />
         </div>
         <p className="mt-3 flex justify-between text-sm"><span>Subtotal</span><span>{formatMoney(subtotal, currency)}</span></p>
-        <p className="mt-1 flex justify-between text-sm"><span>Shipping</span><span>{formatMoney(shipping, currency)}</span></p>
-        <p className="mt-1 flex justify-between text-sm font-semibold"><span>Estimated total</span><span>{formatMoney(subtotal + shipping, currency)}</span></p>
-        {currency === "INR" ? null : <p className="mt-1 text-xs leading-5 text-muted">Approximate conversion. Checkout charges {formatINR(subtotal + shipping)}.</p>}
-        <p className="mt-1 text-xs leading-5 text-muted">Coupons are applied at checkout and can change shipping. Prices include applicable taxes, and no extra tax line is added.</p>
+        <p className="mt-1 flex justify-between text-sm"><span>Packing</span><span>{formatMoney(packing, currency)}</span></p>
+        <p className="mt-1 flex justify-between text-sm"><span>Shipping</span><span>{shipping > 0 ? formatMoney(shipping, currency) : remaining === 0 ? "Free" : "Included"}</span></p>
+        <p className="mt-1 flex justify-between text-sm font-semibold"><span>Estimated total</span><span>{formatMoney(estimated, currency)}</span></p>
+        {currency === "INR" ? null : <p className="mt-1 text-xs leading-5 text-muted">Approximate conversion. Checkout charges {formatINR(estimated)}.</p>}
+        <p className="mt-1 text-xs leading-5 text-muted">Choose the courier at checkout. An upgrade adds that product&apos;s difference from XpressBees Surface. Packing is charged once, not on each product.</p>
         {error ? <p role="alert" className="mt-2 text-sm text-[#7F1D1D]">{error}</p> : null}
         <Link href="/checkout" className={`${buttonClass("primary", "mt-4 w-full")} ${payable.length === 0 ? "pointer-events-none opacity-50" : ""}`} aria-disabled={payable.length === 0}>Checkout</Link>
       </aside>

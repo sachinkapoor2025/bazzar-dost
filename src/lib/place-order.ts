@@ -1,6 +1,8 @@
 import "server-only";
 import crypto from "node:crypto";
-import { couponDiscount, orderTotal, shippingFromRules, MAX_LINE_QTY } from "@/lib/commerce";
+import { couponDiscount, orderTotal, packingCharge, shippingFromRules, MAX_LINE_QTY, type CourierId } from "@/lib/commerce";
+import { packingRupees, upgradesForSlug } from "@/lib/checkout-pricing";
+import { upgradesForWeight } from "@/lib/shipping-rates";
 import { loadShippingPricing } from "@/lib/shipping-settings";
 import { prisma, databaseConfigured } from "@/lib/db";
 import { findLocalCoupon } from "@/lib/local-coupons";
@@ -25,6 +27,7 @@ type PlaceInput = {
   phone: string;
   notes: string;
   couponCode: string;
+  courier: CourierId;
   address: { line1: string; line2: string; city: string; state: string; pincode: string };
   items: ItemInput[];
 };
@@ -35,6 +38,24 @@ function orderNumber(): string {
   let value = "BD-";
   for (const byte of bytes) value += alphabet[byte % alphabet.length];
   return value;
+}
+
+function lineUpgrade(weightG: number | undefined, slug: string, courier: CourierId): number {
+  if (courier === "xb-surface") return 0;
+  if (weightG && weightG > 0) return upgradesForWeight(weightG)[courier];
+  return upgradesForSlug(slug)[courier];
+}
+
+function checkoutCharges(
+  upgrade: number,
+  subtotal: number,
+  discount: number,
+  pricing: { flat: number; freeAbove: number },
+) {
+  const packing = packingCharge(subtotal, packingRupees());
+  const base = shippingFromRules(Math.max(0, subtotal - discount), pricing);
+  const shipping = base + Math.max(0, upgrade);
+  return { packing, shipping, total: orderTotal(subtotal, discount, shipping, packing) };
 }
 
 function asOrderError(error: unknown): OrderError | null {
@@ -65,6 +86,7 @@ function placeLocalOrder(input: PlaceInput, pricing: { flat: number; freeAbove: 
   const reserved: Array<{ productId: string; variantId: string | null; qty: number }> = [];
   const lines: StoredOrder["items"] = [];
   let subtotal = 0;
+  let upgrade = 0;
   try {
     for (const item of input.items) {
       if (!Number.isInteger(item.qty) || item.qty < 1 || item.qty > MAX_LINE_QTY) {
@@ -87,10 +109,12 @@ function placeLocalOrder(input: PlaceInput, pricing: { flat: number; freeAbove: 
         sku = variant.sku;
         name = `${product.name} — ${variant.name}`;
         variantId = variant.id;
+        upgrade += lineUpgrade(variant.weightG, product.slug, input.courier) * item.qty;
       } else {
         if (item.variantId) throw new OrderError(`That option is not available for ${product.name}.`);
         if (!changeLocalStock(product.id, null, -item.qty)) throw new OrderError(`${product.name} does not have enough stock.`);
         reserved.push({ productId: product.id, variantId: null, qty: item.qty });
+        upgrade += lineUpgrade(product.weightG, product.slug, input.courier) * item.qty;
       }
       subtotal += unitPrice * item.qty;
       lines.push({
@@ -107,7 +131,7 @@ function placeLocalOrder(input: PlaceInput, pricing: { flat: number; freeAbove: 
 
     const discount = coupon ? couponDiscount(subtotal, coupon) : 0;
     if (coupon && discount <= 0) throw new OrderError(`That coupon needs a subtotal of at least ₹${coupon.minSubtotal}.`);
-    const shipping = shippingFromRules(subtotal - discount, pricing);
+    const charges = checkoutCharges(upgrade, subtotal, discount, pricing);
     const now = new Date().toISOString();
     const order: StoredOrder = {
       id: newOrderId(),
@@ -125,8 +149,10 @@ function placeLocalOrder(input: PlaceInput, pricing: { flat: number; freeAbove: 
       razorpayPaymentId: "",
       subtotal,
       discount,
-      shipping,
-      total: orderTotal(subtotal, discount, shipping),
+      shipping: charges.shipping,
+      packing: charges.packing,
+      courier: input.courier,
+      total: charges.total,
       couponCode: coupon ? coupon.code : "",
       addressLine1: input.address.line1,
       addressLine2: input.address.line2,
@@ -186,6 +212,7 @@ export async function placeOrder(input: PlaceInput) {
         qty: number;
         image: string;
       }> = [];
+      const rated: Array<{ slug: string; qty: number }> = [];
       let subtotal = 0;
 
       for (const item of input.items) {
@@ -225,6 +252,7 @@ export async function placeOrder(input: PlaceInput) {
         }
 
         subtotal += unitPrice * item.qty;
+        rated.push({ slug: product.slug, qty: item.qty });
         lines.push({
           productId: product.id,
           variantId,
@@ -240,8 +268,7 @@ export async function placeOrder(input: PlaceInput) {
       if (coupon && discount <= 0) {
         throw new OrderError(`That coupon needs a subtotal of at least ₹${coupon.minSubtotal}.`);
       }
-      const shipping = shippingFromRules(subtotal - discount, pricing);
-      const total = orderTotal(subtotal, discount, shipping);
+      const charges = checkoutCharges(rated.reduce((sum, line) => sum + lineUpgrade(undefined, line.slug, input.courier) * line.qty, 0), subtotal, discount, pricing);
 
       return tx.order.create({
         data: {
@@ -254,8 +281,10 @@ export async function placeOrder(input: PlaceInput) {
           phone: input.phone,
           subtotal,
           discount,
-          shipping,
-          total,
+          shipping: charges.shipping,
+          packing: charges.packing,
+          courier: input.courier,
+          total: charges.total,
           couponCode: coupon ? coupon.code : "",
           paymentMethod: "razorpay",
           paymentStatus: "unpaid",

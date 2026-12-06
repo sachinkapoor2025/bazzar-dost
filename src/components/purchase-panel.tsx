@@ -6,7 +6,9 @@ import { useWishlist } from "@/components/wishlist-provider";
 import { Heart } from "@/components/product-card";
 import { Price } from "@/components/price";
 import { buttonClass, fieldClass, labelClass } from "@/components/ui";
-import { MAX_LINE_QTY, sellingPrice, showCompareAt } from "@/lib/commerce";
+import { COURIER_OPTIONS, MAX_LINE_QTY, sellingPrice, showCompareAt, type CourierId } from "@/lib/commerce";
+import { formatINR } from "@/lib/format";
+import { upgradesForWeight } from "@/lib/shipping-rates";
 import type { VariantData } from "@/lib/types";
 
 type PurchaseProduct = {
@@ -18,6 +20,8 @@ type PurchaseProduct = {
   stock: number;
   sku: string;
   image: string;
+  weightG?: number;
+  upgrades?: Partial<Record<CourierId, number>> | null;
   variants: VariantData[];
 };
 
@@ -34,6 +38,8 @@ export function PurchasePanel({ product }: { product: PurchaseProduct }) {
   const unit = variant ? sellingPrice(product.price, variant.price) : product.price;
   const compare = showCompareAt(unit, product.price, product.compareAtPrice);
   const stock = variant ? variant.stock : product.stock;
+  const weightG = variant?.weightG || (product.variants.length === 0 ? product.weightG : 0) || 0;
+  const courierUpgrades = weightG > 0 ? upgradesForWeight(weightG) : product.upgrades;
   const sku = variant?.sku || product.sku;
   const saved = wishlist.ids.includes(product.id);
   const maxQty = Math.min(stock, MAX_LINE_QTY);
@@ -83,6 +89,13 @@ export function PurchasePanel({ product }: { product: PurchaseProduct }) {
           {saved ? "Saved" : "Wishlist"}
         </button>
       </div>
+      <ul className="mt-4 grid gap-1 text-sm leading-6 text-muted">
+        {COURIER_OPTIONS.map((option) => {
+          const extra = option.id === "xb-surface" ? 0 : courierUpgrades?.[option.id] ?? 0;
+          return <li key={option.id}>{option.name}: {option.id === "xb-surface" ? "Included" : `Additional ${formatINR(extra)}`} — {option.detail}</li>;
+        })}
+      </ul>
+      {weightG > 0 ? <p className="mt-2 text-sm leading-6 text-muted">This option weighs {weightG} g. Courier upgrades use that weight plus a 50 g packing allowance, in started 500 g slabs.</p> : null}
     </div>
   );
 }

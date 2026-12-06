@@ -5,6 +5,7 @@ export type VariantData = {
   price: number | null;
   stock: number;
   image: string;
+  weightG?: number;
 };
 
 export type ProductCardData = {

@@ -14,7 +14,8 @@ export default async function EditProductPage({ params }: { params: Promise<{ id
   const product = stored || (local ? {
     ...local,
     images: local.images.map((image) => ({ url: image.url, alt: image.alt })),
-    variants: local.variants.map((variant) => ({ name: variant.name, sku: variant.sku, price: variant.price, stock: variant.stock })),
+    variants: local.variants.map((variant) => ({ name: variant.name, sku: variant.sku, price: variant.price, stock: variant.stock, weightG: variant.weightG })),
+    weightG: local.weightG,
   } : null);
   if (!product) notFound();
   const storedCategories = await readDatabase([], (client) => client.category.findMany({ orderBy: { sortOrder: "asc" } }));
@@ -29,6 +30,7 @@ export default async function EditProductPage({ params }: { params: Promise<{ id
     price: product.price,
     compareAtPrice: product.compareAtPrice,
     stock: product.stock,
+    weightG: "weightG" in product && typeof product.weightG === "number" ? product.weightG : null,
     categoryId: product.categoryId,
     specifications: parseSpecs(product.specifications),
     isActive: product.isActive,
@@ -37,7 +39,13 @@ export default async function EditProductPage({ params }: { params: Promise<{ id
     minOrderQty: product.minOrderQty,
     wholesalePrice: product.wholesalePrice,
     images: product.images.map((image) => ({ url: image.url, alt: image.alt })),
-    variants: product.variants.map((variant) => ({ name: variant.name, sku: variant.sku, price: variant.price, stock: variant.stock })),
+    variants: product.variants.map((variant) => ({
+      name: variant.name,
+      sku: variant.sku,
+      price: variant.price,
+      stock: variant.stock,
+      weightG: "weightG" in variant && typeof variant.weightG === "number" ? variant.weightG : null,
+    })),
   };
   return (
     <div>

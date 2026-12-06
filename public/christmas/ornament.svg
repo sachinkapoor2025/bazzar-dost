@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400">
+  <rect width="400" height="400" fill="#F6F1E7"/>
+  <polygon points="200,64 118,188 156,188 86,312 314,312 244,188 282,188" fill="#1F4D3A"/>
+  <rect x="182" y="312" width="36" height="36" fill="#6B3E26"/>
+  <text x="200" y="372" text-anchor="middle" font-family="Georgia, serif" font-size="22" fill="#1F4D3A">Christmas</text>
+</svg>

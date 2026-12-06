@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { OrderProgress } from "@/components/order-progress";
 import { TrackEvent } from "@/components/track-event";
+import { COURIER_OPTIONS, FREE_SHIPPING_ABOVE } from "@/lib/commerce";
 import { formatDate, formatINR } from "@/lib/format";
 
 export type OrderView = {
@@ -12,6 +13,8 @@ export type OrderView = {
   subtotal: number;
   discount: number;
   shipping: number;
+  packing: number;
+  courier: string;
   total: number;
   couponCode: string;
   name: string;
@@ -27,7 +30,7 @@ export type OrderView = {
   items: Array<{ id: string; name: string; sku: string; qty: number; unitPrice: number; image: string }>;
 };
 
-export function toOrderView(order: Omit<OrderView, "createdAt"> & { createdAt: Date | string }): OrderView {
+export function toOrderView(order: Omit<OrderView, "createdAt" | "packing" | "courier"> & { createdAt: Date | string; packing?: number; courier?: string }): OrderView {
   return {
     orderNumber: order.orderNumber,
     status: order.status,
@@ -37,6 +40,8 @@ export function toOrderView(order: Omit<OrderView, "createdAt"> & { createdAt: D
     subtotal: order.subtotal,
     discount: order.discount,
     shipping: order.shipping,
+    packing: order.packing ?? 0,
+    courier: order.courier ?? "",
     total: order.total,
     couponCode: order.couponCode,
     name: order.name,
@@ -80,7 +85,9 @@ export function OrderDetail({ order, confirmation = false }: { order: OrderView;
       <dl className="mt-4 w-full space-y-1 text-sm">
         <div className="flex justify-between"><dt>Subtotal</dt><dd>{formatINR(order.subtotal)}</dd></div>
         <div className="flex justify-between"><dt>Discount{order.couponCode ? ` (${order.couponCode})` : ""}</dt><dd>{formatINR(order.discount)}</dd></div>
-        <div className="flex justify-between"><dt>Shipping</dt><dd>{formatINR(order.shipping)}</dd></div>
+        <div className="flex justify-between"><dt>Packing</dt><dd>{formatINR(order.packing)}</dd></div>
+        <div className="flex justify-between"><dt>{order.shipping > 0 && order.courier && order.courier !== "xb-surface" ? "Courier upgrade" : "Shipping"}</dt><dd>{shippingText(order)}</dd></div>
+        {order.courier ? <div className="flex justify-between"><dt>Courier</dt><dd>{courierName(order.courier)}</dd></div> : null}
         <div className="flex justify-between font-semibold"><dt>Total</dt><dd>{formatINR(order.total)}</dd></div>
       </dl>
       <address className="mt-4 text-sm not-italic leading-6">
@@ -93,4 +100,16 @@ export function OrderDetail({ order, confirmation = false }: { order: OrderView;
       <p className="mt-4 text-sm"><Link href="/track" className="underline">Track with order number and email</Link></p>
     </article>
   );
+}
+
+function courierName(id: string): string {
+  return COURIER_OPTIONS.find((courier) => courier.id === id)?.name || id;
+}
+
+function shippingText(order: OrderView): string {
+  if (order.shipping > 0) return formatINR(order.shipping);
+  const payable = Math.max(0, order.subtotal - order.discount);
+  if (payable >= FREE_SHIPPING_ABOVE) return "Free";
+  if (order.packing > 0 || order.courier) return "Included";
+  return formatINR(0);
 }

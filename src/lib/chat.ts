@@ -1,6 +1,6 @@
 import "server-only";
 import { getCategories, searchCards } from "@/lib/catalog";
-import { FREE_SHIPPING_ABOVE, SHIPPING_FLAT_RUPEES } from "@/lib/commerce";
+import { FREE_SHIPPING_ABOVE, PACKING_RUPEES } from "@/lib/commerce";
 import { formatINR } from "@/lib/format";
 import { localHome } from "@/lib/local-catalogue";
 import { site } from "@/lib/site";
@@ -48,7 +48,7 @@ function productQuery(text: string): string {
 
 function shippingAnswer(): ChatAnswer {
   return {
-    reply: `Shipping on BazaarDost is ${formatINR(SHIPPING_FLAT_RUPEES)} when the product total after discounts is below ${formatINR(FREE_SHIPPING_ABOVE)}. At ${formatINR(FREE_SHIPPING_ABOVE)} and above, shipping is free. Checkout does not add a separate tax line. A product page can check a 6-digit PIN against the store's delivery rules. Those rules are not a postal-database lookup, and a delivery date is shown only when the store has configured one. After an order is placed, the store can add a tracking note.`,
+    reply: `XpressBees Surface shipping is included in the product price, so checkout does not add it again. At ${formatINR(FREE_SHIPPING_ABOVE)} and above, base shipping is free. Packing is ${formatINR(PACKING_RUPEES)} once per order. Delhivery Surface, XpressBees Air, and Delhivery Air add the difference from XpressBees Surface for each product. Checkout does not add a separate tax line. A product page can check a 6-digit PIN against the store's delivery rules. Those rules are not a postal-database lookup, and a delivery date is shown only when the store has configured one. After an order is placed, the store can add a tracking note.`,
     links: [{ href: "/shipping-policy", label: "Shipping policy" }],
   };
 }
