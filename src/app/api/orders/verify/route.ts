@@ -4,6 +4,7 @@ import { markCartsOrdered } from "@/lib/admin-records";
 import { errorResponse } from "@/lib/http";
 import { markRazorpayPaid, readPayableOrder } from "@/lib/order-payment";
 import { OrderError } from "@/lib/place-order";
+import { rupeesToPaise } from "@/lib/razorpay-config";
 import { fetchRazorpayPayment, signatureMatches } from "@/lib/razorpay";
 
 const verifySchema = z.object({
@@ -28,7 +29,7 @@ export async function POST(request: Request) {
     }
     const payment = await fetchRazorpayPayment(body.razorpayPaymentId);
     const accepted = payment.status === "captured" || payment.status === "authorized";
-    if (!accepted || payment.orderId !== body.razorpayOrderId || payment.currency !== "INR" || payment.amount !== order.total * 100) {
+    if (!accepted || payment.orderId !== body.razorpayOrderId || payment.currency !== "INR" || payment.amount !== rupeesToPaise(order.total)) {
       throw new OrderError("The payment does not match the order total.", 400);
     }
     await markRazorpayPaid(order.orderNumber, body.razorpayPaymentId);

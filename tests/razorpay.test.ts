@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { createHmac } from "node:crypto";
 import test from "node:test";
-import { publicRazorpayCheckout, razorpayConfigError } from "../src/lib/razorpay-config";
+import { publicRazorpayCheckout, razorpayConfigError, rupeesToPaise } from "../src/lib/razorpay-config";
 import { verifyRazorpaySignature } from "../src/lib/razorpay-signature";
 
 const secret = "test-secret";
@@ -13,6 +13,13 @@ function sign(orderId: string, paymentId: string) {
 test("accepts a Razorpay signature for the matching order and payment", () => {
   const signature = sign("order_test", "pay_test");
   assert.equal(verifyRazorpaySignature(secret, "order_test", "pay_test", signature), true);
+});
+
+test("rounds rupees to paise so the Razorpay order and the verification use the same amount", () => {
+  assert.equal(rupeesToPaise(165), 16500);
+  assert.equal(rupeesToPaise(10.1), 1010);
+  assert.equal(rupeesToPaise(0), 0);
+  assert.equal(rupeesToPaise(Number.NaN), 0);
 });
 
 test("accepts a test key pair and rejects a missing, short, live, or account id", () => {

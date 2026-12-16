@@ -36,7 +36,6 @@ export function CheckoutForm({
 }) {
   const cart = useCart();
   const { ready: preferencesReady, location } = usePreferences();
-  const [idempotencyKey] = useState(() => crypto.randomUUID());
   const [lines, setLines] = useState<QuoteLine[]>([]);
   const [couponCode, setCouponCode] = useState("");
   const [coupon, setCoupon] = useState<{ type: string; value: number; minSubtotal: number } | null>(null);
@@ -178,7 +177,7 @@ export function CheckoutForm({
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        idempotencyKey,
+        idempotencyKey: checkoutAttemptId(cartKey),
         ...form,
         couponCode,
         courier,
@@ -368,6 +367,25 @@ declare global {
   interface Window {
     Razorpay?: new (options: RazorpayOptions) => RazorpayCheckout;
   }
+}
+
+function checkoutAttemptId(cartKey: string): string {
+  const storageKey = "bazaardost.checkout-attempt";
+  try {
+    const saved = JSON.parse(sessionStorage.getItem(storageKey) || "null") as { cartKey?: string; id?: string } | null;
+    if (saved?.cartKey === cartKey && typeof saved.id === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(saved.id)) {
+      return saved.id;
+    }
+  } catch {
+    // A broken stored attempt is replaced below.
+  }
+  const id = crypto.randomUUID();
+  try {
+    sessionStorage.setItem(storageKey, JSON.stringify({ cartKey, id }));
+  } catch {
+    // The attempt still prevents a second submit in this page view.
+  }
+  return id;
 }
 
 function loadRazorpay(): Promise<boolean> {
