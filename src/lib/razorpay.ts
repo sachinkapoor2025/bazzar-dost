@@ -14,17 +14,17 @@ function clean(value: string): string {
   return next;
 }
 
-function readServerEnv(name: string): string {
-  const value = process.env[name];
+function readServerEnv(value: string | undefined): string {
   return typeof value === "string" ? clean(value) : "";
 }
 
 export function razorpayKeyId(): string {
-  return readServerEnv("RAZORPAY_KEY_ID") || readServerEnv("RAZOR_KEY_ID") || clean(builtRazorpayKeyId);
+  // Static names so the Amplify build can capture the value. The generated fallback is used when the runtime process does not receive the variable.
+  return readServerEnv(process.env.RAZORPAY_KEY_ID) || readServerEnv(process.env.RAZOR_KEY_ID) || clean(builtRazorpayKeyId);
 }
 
 function razorpayKeySecret(): string {
-  return readServerEnv("RAZORPAY_KEY_SECRET") || readServerEnv("RAZOR_KEY_SECRET") || clean(builtRazorpayKeySecret);
+  return readServerEnv(process.env.RAZORPAY_KEY_SECRET) || readServerEnv(process.env.RAZOR_KEY_SECRET) || clean(builtRazorpayKeySecret);
 }
 
 export function razorpayConfigurationError(): string | null {

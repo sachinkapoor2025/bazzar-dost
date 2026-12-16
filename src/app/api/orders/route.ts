@@ -3,7 +3,7 @@ import { getCurrentUser } from "@/lib/auth";
 import { errorResponse } from "@/lib/http";
 import { readPayableOrder, saveRazorpayOrderId } from "@/lib/order-payment";
 import { placeOrder } from "@/lib/place-order";
-import { publicRazorpayCheckout } from "@/lib/razorpay-config";
+import { publicRazorpayCheckout, rupeesToPaise } from "@/lib/razorpay-config";
 import { createRazorpayOrder, razorpayConfigurationError, razorpayKeyId } from "@/lib/razorpay";
 import { checkoutSchema } from "@/lib/validators";
 
@@ -36,8 +36,9 @@ export async function POST(request: Request) {
     }
     let razorpayOrderId = payable.razorpayOrderId;
     if (!razorpayOrderId) {
+      const amountPaise = rupeesToPaise(payable.total);
       razorpayOrderId = await createRazorpayOrder({
-        amountPaise: payable.total * 100,
+        amountPaise,
         receipt: payable.orderNumber,
         orderNumber: payable.orderNumber,
       });
@@ -48,7 +49,7 @@ export async function POST(request: Request) {
       accessToken: payable.accessToken,
       keyId: razorpayKeyId(),
       razorpayOrderId,
-      amount: payable.total * 100,
+      amount: rupeesToPaise(payable.total),
     }));
   } catch (error) {
     return errorResponse(error);

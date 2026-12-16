@@ -1,3 +1,8 @@
+export function rupeesToPaise(rupees: number): number {
+  if (!Number.isFinite(rupees) || rupees <= 0) return 0;
+  return Math.round(rupees * 100);
+}
+
 export function razorpayConfigError(keyId: string, secret: string): string | null {
   const id = keyId.trim();
   const keySecret = secret.trim();
