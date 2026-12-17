@@ -5,6 +5,7 @@ import { packingRupees, upgradesForSlug } from "@/lib/checkout-pricing";
 import { upgradesForWeight } from "@/lib/shipping-rates";
 import { loadShippingPricing } from "@/lib/shipping-settings";
 import { prisma, databaseConfigured } from "@/lib/db";
+import { ensureOrderColumns } from "@/lib/order-columns";
 import { findLocalCoupon } from "@/lib/local-coupons";
 import { changeLocalStock, findLocalProduct } from "@/lib/local-catalogue";
 import { listLocalOrders, newOrderId, saveLocalOrders, type StoredOrder } from "@/lib/local-orders";
@@ -176,6 +177,12 @@ function placeLocalOrder(input: PlaceInput, pricing: { flat: number; freeAbove: 
 export async function placeOrder(input: PlaceInput) {
   const pricing = await loadShippingPricing();
   if (!databaseConfigured()) return placeLocalOrder(input, pricing);
+  try {
+    await ensureOrderColumns();
+  } catch (error) {
+    console.error(error);
+    return placeLocalOrder(input, pricing);
+  }
   const existing = await prisma.order.findUnique({
     where: { idempotencyKey: input.idempotencyKey },
     include: { items: true },
@@ -195,81 +202,115 @@ export async function placeOrder(input: PlaceInput) {
     : null;
   if (code && !coupon) throw new OrderError("That coupon is not valid.");
 
+  const lines: Array<{
+    productId: string | null;
+    variantId: string | null;
+    name: string;
+    sku: string;
+    unitPrice: number;
+    qty: number;
+    image: string;
+  }> = [];
+  const stockCuts: Array<{ kind: "product" | "variant"; id: string; label: string; qty: number }> = [];
+  const localCuts: Array<{ productId: string; variantId: string | null; qty: number }> = [];
+  let subtotal = 0;
+  let upgrade = 0;
+
+  for (const item of input.items) {
+    if (!Number.isInteger(item.qty) || item.qty < 1 || item.qty > MAX_LINE_QTY) {
+      throw new OrderError("Check the quantities in your cart.");
+    }
+    const product = await prisma.product.findUnique({
+      where: { id: item.productId },
+      include: { images: { orderBy: { sortOrder: "asc" }, take: 1 }, variants: true },
+    }).catch((error: unknown) => {
+      console.error(error);
+      return null;
+    });
+    if (!product || !product.isActive) {
+      const local = findLocalProduct(item.productId);
+      if (!local || !local.isActive) throw new OrderError("A product in your cart is no longer available.");
+      let unitPrice = local.price;
+      let sku = local.sku;
+      let name = local.name;
+      let lineUpgradeRupees = lineUpgrade(local.weightG, local.slug, input.courier);
+      if (local.variants.length > 0) {
+        const variant = local.variants.find((entry) => entry.id === item.variantId);
+        if (!variant) throw new OrderError(`Choose an option for ${local.name}.`);
+        const available = variant.stock >= item.qty;
+        if (!available) throw new OrderError(`${local.name} (${variant.name}) does not have enough stock.`);
+        localCuts.push({ productId: local.id, variantId: variant.id, qty: item.qty });
+        unitPrice = variant.price ?? local.price;
+        sku = variant.sku;
+        name = `${local.name} — ${variant.name}`;
+        lineUpgradeRupees = lineUpgrade(variant.weightG, local.slug, input.courier);
+      } else {
+        if (item.variantId) throw new OrderError(`That option is not available for ${local.name}.`);
+        if (local.stock < item.qty) throw new OrderError(`${local.name} does not have enough stock.`);
+        localCuts.push({ productId: local.id, variantId: null, qty: item.qty });
+      }
+      subtotal += unitPrice * item.qty;
+      upgrade += lineUpgradeRupees * item.qty;
+      lines.push({
+        productId: null,
+        variantId: null,
+        name,
+        sku,
+        unitPrice,
+        qty: item.qty,
+        image: local.images[0]?.url || "",
+      });
+      continue;
+    }
+
+    let unitPrice = product.price;
+    let sku = product.sku;
+    let name = product.name;
+    let variantId: string | null = null;
+    if (product.variants.length > 0) {
+      const variant = product.variants.find((entry) => entry.id === item.variantId);
+      if (!variant) throw new OrderError(`Choose an option for ${product.name}.`);
+      stockCuts.push({ kind: "variant", id: variant.id, label: `${product.name} (${variant.name})`, qty: item.qty });
+      unitPrice = variant.price ?? product.price;
+      sku = variant.sku;
+      name = `${product.name} — ${variant.name}`;
+      variantId = variant.id;
+    } else {
+      if (item.variantId) throw new OrderError(`That option is not available for ${product.name}.`);
+      stockCuts.push({ kind: "product", id: product.id, label: product.name, qty: item.qty });
+    }
+    subtotal += unitPrice * item.qty;
+    upgrade += lineUpgrade(undefined, product.slug, input.courier) * item.qty;
+    lines.push({
+      productId: product.id,
+      variantId,
+      name,
+      sku,
+      unitPrice,
+      qty: item.qty,
+      image: product.images[0]?.url || "",
+    });
+  }
+
+  const discount = coupon ? couponDiscount(subtotal, coupon) : 0;
+  if (coupon && discount <= 0) {
+    throw new OrderError(`That coupon needs a subtotal of at least ₹${coupon.minSubtotal}.`);
+  }
+  const charges = checkoutCharges(upgrade, subtotal, discount, pricing);
+
   try {
-    return await prisma.$transaction(async (tx) => {
+    const order = await prisma.$transaction(async (tx) => {
       const duplicate = await tx.order.findUnique({
         where: { idempotencyKey: input.idempotencyKey },
         include: { items: true },
       });
       if (duplicate) return duplicate;
-
-      const lines: Array<{
-        productId: string;
-        variantId: string | null;
-        name: string;
-        sku: string;
-        unitPrice: number;
-        qty: number;
-        image: string;
-      }> = [];
-      const rated: Array<{ slug: string; qty: number }> = [];
-      let subtotal = 0;
-
-      for (const item of input.items) {
-        if (!Number.isInteger(item.qty) || item.qty < 1 || item.qty > MAX_LINE_QTY) {
-          throw new OrderError("Check the quantities in your cart.");
-        }
-        const product = await tx.product.findUnique({
-          where: { id: item.productId },
-          include: { images: { orderBy: { sortOrder: "asc" }, take: 1 }, variants: true },
-        });
-        if (!product || !product.isActive) throw new OrderError("A product in your cart is no longer available.");
-
-        let unitPrice = product.price;
-        let sku = product.sku;
-        let name = product.name;
-        let variantId: string | null = null;
-
-        if (product.variants.length > 0) {
-          const variant = product.variants.find((entry) => entry.id === item.variantId);
-          if (!variant) throw new OrderError(`Choose an option for ${product.name}.`);
-          const updated = await tx.variant.updateMany({
-            where: { id: variant.id, stock: { gte: item.qty } },
-            data: { stock: { decrement: item.qty } },
-          });
-          if (updated.count !== 1) throw new OrderError(`${product.name} (${variant.name}) does not have enough stock.`);
-          unitPrice = variant.price ?? product.price;
-          sku = variant.sku;
-          name = `${product.name} — ${variant.name}`;
-          variantId = variant.id;
-        } else {
-          if (item.variantId) throw new OrderError(`That option is not available for ${product.name}.`);
-          const updated = await tx.product.updateMany({
-            where: { id: product.id, stock: { gte: item.qty } },
-            data: { stock: { decrement: item.qty } },
-          });
-          if (updated.count !== 1) throw new OrderError(`${product.name} does not have enough stock.`);
-        }
-
-        subtotal += unitPrice * item.qty;
-        rated.push({ slug: product.slug, qty: item.qty });
-        lines.push({
-          productId: product.id,
-          variantId,
-          name,
-          sku,
-          unitPrice,
-          qty: item.qty,
-          image: product.images[0]?.url || "",
-        });
+      for (const cut of stockCuts) {
+        const updated = cut.kind === "variant"
+          ? await tx.variant.updateMany({ where: { id: cut.id, stock: { gte: cut.qty } }, data: { stock: { decrement: cut.qty } } })
+          : await tx.product.updateMany({ where: { id: cut.id, stock: { gte: cut.qty } }, data: { stock: { decrement: cut.qty } } });
+        if (updated.count !== 1) throw new OrderError(`${cut.label} does not have enough stock.`);
       }
-
-      const discount = coupon ? couponDiscount(subtotal, coupon) : 0;
-      if (coupon && discount <= 0) {
-        throw new OrderError(`That coupon needs a subtotal of at least ₹${coupon.minSubtotal}.`);
-      }
-      const charges = checkoutCharges(rated.reduce((sum, line) => sum + lineUpgrade(undefined, line.slug, input.courier) * line.qty, 0), subtotal, discount, pricing);
-
       return tx.order.create({
         data: {
           orderNumber: orderNumber(),
@@ -302,14 +343,21 @@ export async function placeOrder(input: PlaceInput) {
         include: { items: true },
       });
     });
+    for (const cut of localCuts) changeLocalStock(cut.productId, cut.variantId, -cut.qty);
+    return order;
   } catch (error) {
     const orderError = asOrderError(error);
     if (orderError) throw orderError;
-    const again = await prisma.order.findUnique({
-      where: { idempotencyKey: input.idempotencyKey },
-      include: { items: true },
-    });
-    if (again) return again;
-    throw error;
+    try {
+      const again = await prisma.order.findUnique({
+        where: { idempotencyKey: input.idempotencyKey },
+        include: { items: true },
+      });
+      if (again) return again;
+    } catch (lookupError) {
+      console.error(lookupError);
+    }
+    console.error(error);
+    return placeLocalOrder(input, pricing);
   }
 }
