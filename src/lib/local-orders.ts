@@ -47,14 +47,21 @@ export type StoredOrder = {
   items: StoredOrderItem[];
 };
 
-const FILE = path.join(process.cwd(), "data", "orders.json");
+const FILES = [path.join(process.cwd(), "data", "orders.json"), path.join("/tmp", "bazaardost", "orders.json")];
 
 export function listLocalOrders(): StoredOrder[] {
-  return readJsonArray<StoredOrder>(FILE).sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
+  const byNumber = new Map<string, StoredOrder>();
+  for (const file of FILES) {
+    for (const order of readJsonArray<StoredOrder>(file)) {
+      const current = byNumber.get(order.orderNumber);
+      if (!current || Date.parse(order.updatedAt) >= Date.parse(current.updatedAt)) byNumber.set(order.orderNumber, order);
+    }
+  }
+  return [...byNumber.values()].sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
 }
 
 export function saveLocalOrders(rows: StoredOrder[]): boolean {
-  return writeJsonArray(FILE, rows);
+  return FILES.some((file) => writeJsonArray(file, rows));
 }
 
 export function datedOrder<T extends { createdAt: string; updatedAt?: string }>(order: T) {
