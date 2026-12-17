@@ -13,11 +13,11 @@ export function readJsonArray<T>(file: string): T[] {
   }
 }
 
-export function writeJsonArray(file: string, rows: unknown[]): boolean {
+export function writeJsonFile(file: string, body: string): boolean {
   try {
     fs.mkdirSync(path.dirname(file), { recursive: true });
     const tmp = `${file}.tmp`;
-    fs.writeFileSync(tmp, JSON.stringify(rows, null, 2));
+    fs.writeFileSync(tmp, body);
     fs.copyFileSync(tmp, file);
     fs.unlinkSync(tmp);
     return true;
@@ -25,4 +25,8 @@ export function writeJsonArray(file: string, rows: unknown[]): boolean {
     console.error(error);
     return false;
   }
+}
+
+export function writeJsonArray(file: string, rows: unknown[]): boolean {
+  return writeJsonFile(file, JSON.stringify(rows, null, 2));
 }

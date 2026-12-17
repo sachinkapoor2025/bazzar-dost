@@ -8,12 +8,14 @@ import { prisma, databaseConfigured } from "@/lib/db";
 import { ensureOrderColumns } from "@/lib/order-columns";
 import { findLocalCoupon } from "@/lib/local-coupons";
 import { changeLocalStock, findLocalProduct } from "@/lib/local-catalogue";
+import { checkoutErrorLog } from "@/lib/checkout-error";
 import { listLocalOrders, newOrderId, saveLocalOrders, type StoredOrder } from "@/lib/local-orders";
 
 export class OrderError extends Error {
   status: number;
   constructor(message: string, status = 400) {
     super(message);
+    this.name = "OrderError";
     this.status = status;
   }
 }
@@ -177,16 +179,17 @@ function placeLocalOrder(input: PlaceInput, pricing: { flat: number; freeAbove: 
 export async function placeOrder(input: PlaceInput) {
   const pricing = await loadShippingPricing();
   if (!databaseConfigured()) return placeLocalOrder(input, pricing);
+  let existing: Awaited<ReturnType<typeof prisma.order.findUnique<{ where: { idempotencyKey: string }; include: { items: true } }>>> = null;
   try {
     await ensureOrderColumns();
+    existing = await prisma.order.findUnique({
+      where: { idempotencyKey: input.idempotencyKey },
+      include: { items: true },
+    });
   } catch (error) {
-    console.error(error);
+    console.error(checkoutErrorLog("placeOrder.database", error));
     return placeLocalOrder(input, pricing);
   }
-  const existing = await prisma.order.findUnique({
-    where: { idempotencyKey: input.idempotencyKey },
-    include: { items: true },
-  });
   if (existing) {
     if (existing.email.toLowerCase() !== input.email.toLowerCase()) {
       throw new OrderError("This checkout was already used.", 409);
@@ -195,11 +198,18 @@ export async function placeOrder(input: PlaceInput) {
   }
 
   const code = input.couponCode.trim().toUpperCase();
-  const coupon = code
-    ? await prisma.coupon.findFirst({
+  let coupon: { code: string; type: string; value: number; minSubtotal: number } | null = null;
+  if (code) {
+    try {
+      coupon = await prisma.coupon.findFirst({
         where: { code, active: true, OR: [{ expiresAt: null }, { expiresAt: { gt: new Date() } }] },
-      })
-    : null;
+      });
+    } catch (error) {
+      console.error(checkoutErrorLog("placeOrder.coupon", error));
+      const local = findLocalCoupon(code);
+      coupon = local ? { code: local.code, type: local.type, value: local.value, minSubtotal: local.minSubtotal } : null;
+    }
+  }
   if (code && !coupon) throw new OrderError("That coupon is not valid.");
 
   const lines: Array<{
@@ -355,9 +365,9 @@ export async function placeOrder(input: PlaceInput) {
       });
       if (again) return again;
     } catch (lookupError) {
-      console.error(lookupError);
+      console.error(checkoutErrorLog("placeOrder.lookup", lookupError));
     }
-    console.error(error);
+    console.error(checkoutErrorLog("placeOrder.create", error));
     return placeLocalOrder(input, pricing);
   }
 }

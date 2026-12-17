@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
+import { checkoutErrorLog } from "@/lib/checkout-error";
 import { errorResponse } from "@/lib/http";
 import { readPayableOrder, saveRazorpayOrderId } from "@/lib/order-payment";
 import { placeOrder } from "@/lib/place-order";
@@ -52,6 +53,7 @@ export async function POST(request: Request) {
       amount: rupeesToPaise(payable.total),
     }));
   } catch (error) {
+    console.error(checkoutErrorLog("POST /api/orders", error));
     return errorResponse(error);
   }
 }
