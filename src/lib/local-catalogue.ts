@@ -18,6 +18,7 @@ import { removedSlugSet, sellingPriceForSlug, upgradesForSlug } from "@/lib/chec
 import { upgradesForWeight } from "@/lib/shipping-rates";
 import { CATALOGUE_PRICE_ADD_RUPEES, FREE_SHIPPING_ABOVE, MAX_LINE_QTY, PACKING_RUPEES, PAGE_SIZE, sellingPrice } from "@/lib/commerce";
 import { productSchema } from "@/lib/validators";
+import { writeJsonFile } from "@/lib/local-json";
 import { displayImages, duplicateListingIds, isLoadableProductImage } from "@/lib/product-images";
 import { rankBestSellers, rankMostSearched, rankTrending, type EngagementScore } from "@/lib/trending";
 
@@ -255,8 +256,15 @@ const catalogue = buildCatalogue();
 const STOCK_FILE = path.join(process.cwd(), "data", "stock.json");
 
 function readStockOverlay(): Record<string, number> {
+  const files = [STOCK_FILE, path.join("/tmp", "bazaardost", "stock.json")];
+  const overlay: Record<string, number> = {};
+  for (const file of files) Object.assign(overlay, readOneStockOverlay(file));
+  return overlay;
+}
+
+function readOneStockOverlay(file: string): Record<string, number> {
   try {
-    const parsed = JSON.parse(fs.readFileSync(STOCK_FILE, "utf8")) as unknown;
+    const parsed = JSON.parse(fs.readFileSync(file, "utf8")) as unknown;
     if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return {};
     const overlay: Record<string, number> = {};
     for (const [key, value] of Object.entries(parsed)) {
@@ -271,11 +279,11 @@ function readStockOverlay(): Record<string, number> {
 }
 
 function writeStockOverlay(overlay: Record<string, number>) {
-  fs.mkdirSync(path.dirname(STOCK_FILE), { recursive: true });
-  const tmp = `${STOCK_FILE}.tmp`;
-  fs.writeFileSync(tmp, JSON.stringify(overlay));
-  fs.copyFileSync(tmp, STOCK_FILE);
-  fs.unlinkSync(tmp);
+  const body = JSON.stringify(overlay);
+  const files = [STOCK_FILE, path.join("/tmp", "bazaardost", "stock.json")];
+  if (!files.some((file) => writeJsonFile(file, body))) {
+    console.error("Stock could not be stored. The order can still be saved.");
+  }
 }
 
 function applyStockOverlay() {

@@ -39,14 +39,20 @@ async function razorpayRequest(path: string, body?: unknown): Promise<Record<str
   const keyId = razorpayKeyId();
   const secret = razorpayKeySecret();
   if (!razorpayConfigured()) throw new OrderError("Razorpay is not configured.", 503);
-  const response = await fetch(`https://api.razorpay.com/v1${path}`, {
-    method: body === undefined ? "GET" : "POST",
-    headers: {
-      Authorization: `Basic ${Buffer.from(`${keyId}:${secret}`).toString("base64")}`,
-      "Content-Type": "application/json",
-    },
-    body: body === undefined ? undefined : JSON.stringify(body),
-  });
+  let response: Response;
+  try {
+    response = await fetch(`https://api.razorpay.com/v1${path}`, {
+      method: body === undefined ? "GET" : "POST",
+      headers: {
+        Authorization: `Basic ${Buffer.from(`${keyId}:${secret}`).toString("base64")}`,
+        "Content-Type": "application/json",
+      },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+  } catch (error) {
+    console.error(error instanceof Error ? error.name : "RazorpayNetworkError");
+    throw new OrderError("Razorpay could not be reached. The order stays unpaid.", 502);
+  }
   const payload = (await response.json().catch(() => ({}))) as { error?: { description?: string } };
   if (!response.ok) {
     const description = payload.error?.description || "Razorpay could not start the payment.";
