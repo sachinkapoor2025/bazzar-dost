@@ -92,6 +92,6 @@ test("workbook selling prices and courier upgrades stay tied to SKUs", () => {
   assert.equal(mirror?.sellingPrice, 644);
   assert.deepEqual(mirror?.upgrades, { "xb-surface": 0, "delhivery-surface": 40, "xb-air": 60, "delhivery-air": 90 });
   assert.equal(mug?.sellingPrice, 1114);
-  assert.equal(mug?.upgrades["delhivery-air"], 80);
+  assert.deepEqual(mug?.upgrades, { "xb-surface": 0, "delhivery-surface": 20, "xb-air": 20, "delhivery-air": 40 });
   assert.equal(config.removedSlugs.some((slug) => config.products[slug]), false);
 });
