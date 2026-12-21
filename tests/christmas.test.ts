@@ -9,9 +9,9 @@ test("christmas prices come from the workbook and courier upgrades follow the ra
   assert.ok(tree);
   const twoFoot = tree.variants.find((variant) => variant.name === "2 ft");
   const eightFoot = tree.variants.find((variant) => variant.name === "8 ft");
-  assert.equal(twoFoot?.price, 419);
+  assert.equal(twoFoot?.price, 369);
   assert.equal(twoFoot?.weightG, 500);
-  assert.equal(eightFoot?.price, 1129);
+  assert.equal(eightFoot?.price, 989);
   assert.equal(startedSlabs(500), 2);
   const upgrades = upgradesForWeight(500);
   assert.equal(upgrades["xb-surface"], 0);
@@ -19,7 +19,7 @@ test("christmas prices come from the workbook and courier upgrades follow the ra
   assert.equal(upgrades["xb-air"], 37);
   assert.equal(upgrades["delhivery-air"], 59);
   const santa = catalogue.products.find((product) => product.slug.startsWith("6-ft-musical-santa"));
-  assert.equal(santa?.price, 15639);
+  assert.equal(santa?.price, 13689);
   assert.equal(santa?.weightG, 8000);
   assert.equal(upgradesForWeight(8000)["delhivery-air"], 504);
 });
